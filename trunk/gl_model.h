@@ -278,7 +278,7 @@ Alias models are position independent, so the cache manager can move them.
 typedef struct aliasmesh_s
 {
 	float st[2];
-	unsigned short vertindex;
+	unsigned int vertindex;
 } aliasmesh_t;
 
 typedef struct meshxyz_s
@@ -348,7 +348,7 @@ typedef struct
 	int			numverts_vbo;   // number of verts with unique x,y,z,s,t
 	intptr_t	meshdesc;		// offset into extradata: numverts_vbo aliasmesh_t
 	int			numindexes;
-	intptr_t	indexes;        // offset into extradata: numindexes unsigned shorts
+	intptr_t	indexes;        // offset into extradata: numindexes unsigned ints
 	intptr_t	vertexes;       // offset into extradata: numposes*vertsperframe trivertx_t
 	//ericw --
 
@@ -364,11 +364,11 @@ typedef struct
 } aliashdr_t;
 
 #define	MAXALIASFRAMES	1024 //spike -- was 256
-#define	MAXALIASVERTS	2000 //johnfitz -- was 1024
-#define	MAXALIASTRIS	4096 //ericw -- was 2048
+#define	MAXALIASVERTS	65536 //allow larger custom alias models
+#define	MAXALIASTRIS	131072
 extern	aliashdr_t	*pheader;
-extern	stvert_t	stverts[MAXALIASVERTS];
-extern	mtriangle_t	triangles[MAXALIASTRIS];
+extern	stvert_t	*stverts;
+extern	mtriangle_t	*triangles;
 extern	trivertx_t	*poseverts[MAXALIASFRAMES];
 
 /*
@@ -595,7 +595,7 @@ typedef struct model_s
 
 	unsigned int meshvbo;
 	unsigned int meshindexesvbo;
-	int			vboindexofs;    // offset in vbo of the hdr->numindexes unsigned shorts
+	int			vboindexofs;    // offset in vbo of the hdr->numindexes unsigned ints
 	int			vboxyzofs;      // offset in vbo of hdr->numposes*hdr->numverts_vbo meshxyz_t
 	int			vbostofs;       // offset in vbo of hdr->numverts_vbo meshst_t
 

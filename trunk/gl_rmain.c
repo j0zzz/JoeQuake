@@ -1145,7 +1145,7 @@ void R_DrawAliasFrame_GLSL(aliashdr_t *paliashdr, lerpdata_t lerpdata, entity_t 
 	}
 
 	// draw
-	glDrawElements(GL_TRIANGLES, paliashdr->numindexes, GL_UNSIGNED_SHORT, (void *)(intptr_t)currententity->model->vboindexofs);
+	glDrawElements(GL_TRIANGLES, paliashdr->numindexes, GL_UNSIGNED_INT, (void *)(intptr_t)currententity->model->vboindexofs);
 
 	// clean up
 	qglDisableVertexAttribArray(texCoordsAttrIndex);

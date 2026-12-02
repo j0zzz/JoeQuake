@@ -29,22 +29,25 @@ ALIAS MODEL DISPLAY LIST GENERATION
 =================================================================
 */
 
-static unsigned char used[MAXALIASTRIS];
+static unsigned char *used;
 
 // the command list holds counts and s/t values that are valid for every frame
-static int		commands[MAXALIASTRIS*7 + 1];
+static int		*commands;
 static int		numcommands;
 
 // all frames will have their vertexes rearranged and expanded
 // so they are in the order expected by the command list
-static int		vertexorder[MAXALIASTRIS * 3];
+static int		*vertexorder;
 static int		numorder;
 
 static int		allverts, alltris;
 
-static int		stripverts[MAXALIASTRIS + 2];
-static int		striptris[MAXALIASTRIS];
+static int		*stripverts;
+static int		*striptris;
+static int		*bestverts;
+static int		*besttris;
 static int		stripcount;
+static int		mesh_workspace_capacity;
 
 /*
 ================
@@ -184,13 +187,27 @@ Generate a list of trifans or strips for the model, which holds for all frames
 */
 void BuildTris (void)
 {
-	int		i, j, k, startv, len, bestlen, besttype, type, bestverts[MAXALIASTRIS + 2], besttris[MAXALIASTRIS];
+	int		i, j, k, startv, len, bestlen, besttype, type;
 	float	s, t;
+
+	if (pheader->numtris > mesh_workspace_capacity)
+	{
+		int capacity = pheader->numtris;
+
+		used = Q_realloc(used, capacity * sizeof(*used));
+		commands = Q_realloc(commands, (capacity * 7 + 1) * sizeof(*commands));
+		vertexorder = Q_realloc(vertexorder, capacity * 3 * sizeof(*vertexorder));
+		stripverts = Q_realloc(stripverts, (capacity + 2) * sizeof(*stripverts));
+		striptris = Q_realloc(striptris, capacity * sizeof(*striptris));
+		bestverts = Q_realloc(bestverts, (capacity + 2) * sizeof(*bestverts));
+		besttris = Q_realloc(besttris, capacity * sizeof(*besttris));
+		mesh_workspace_capacity = capacity;
+	}
 
 	// build tristrips
 	numorder = 0;
 	numcommands = 0;
-	memset (used, 0, sizeof(used));
+	memset (used, 0, pheader->numtris * sizeof(*used));
 	for (i = 0 ; i < pheader->numtris ; i++)
 	{
 		// pick an unused triangle and start the trifan
@@ -442,7 +459,7 @@ static void GL_MakeAliasModelDisplayLists_VBO (model_t *aliasmodel, aliashdr_t *
 	int i, j;
 	int maxverts_vbo;
 	trivertx_t *verts;
-	unsigned short *indexes;
+	unsigned int *indexes;
 	aliasmesh_t *desc;
 
 	if (!gl_glsl_alias_able)
@@ -460,7 +477,7 @@ static void GL_MakeAliasModelDisplayLists_VBO (model_t *aliasmodel, aliashdr_t *
 	desc = (aliasmesh_t *)Hunk_Alloc(sizeof(aliasmesh_t) * maxverts_vbo);
 
 	// there will always be this number of indexes
-	indexes = (unsigned short *)Hunk_Alloc(sizeof(unsigned short) * maxverts_vbo);
+	indexes = (unsigned int *)Hunk_Alloc(sizeof(unsigned int) * maxverts_vbo);
 
 	pheader->indexes = (intptr_t)indexes - (intptr_t)pheader;
 	pheader->meshdesc = (intptr_t)desc - (intptr_t)pheader;
@@ -474,7 +491,7 @@ static void GL_MakeAliasModelDisplayLists_VBO (model_t *aliasmodel, aliashdr_t *
 			int v;
 
 			// index into hdr->vertexes
-			unsigned short vertindex = triangles[i].vertindex[j];
+			unsigned int vertindex = triangles[i].vertindex[j];
 
 			// basic s/t coords
 			int s = stverts[vertindex].s;
@@ -526,7 +543,7 @@ static void GLMesh_LoadVertexBuffer(model_t *m, const aliashdr_t *hdr)
 {
 	int totalvbosize = 0;
 	const aliasmesh_t *desc;
-	const short *indexes;
+	const unsigned int *indexes;
 	const trivertx_t *trivertexes;
 	byte *vbodata;
 	int f;
@@ -553,7 +570,7 @@ static void GLMesh_LoadVertexBuffer(model_t *m, const aliashdr_t *hdr)
 	// grab the pointers to data in the extradata
 
 	desc = (aliasmesh_t *)((byte *)hdr + hdr->meshdesc);
-	indexes = (short *)((byte *)hdr + hdr->indexes);
+	indexes = (unsigned int *)((byte *)hdr + hdr->indexes);
 	trivertexes = (trivertx_t *)((byte *)hdr + hdr->vertexes);
 
 	// upload indices buffer
@@ -561,7 +578,7 @@ static void GLMesh_LoadVertexBuffer(model_t *m, const aliashdr_t *hdr)
 	qglDeleteBuffers(1, &m->meshindexesvbo);
 	qglGenBuffers(1, &m->meshindexesvbo);
 	qglBindBuffer(GL_ELEMENT_ARRAY_BUFFER, m->meshindexesvbo);
-	qglBufferData(GL_ELEMENT_ARRAY_BUFFER, hdr->numindexes * sizeof(unsigned short), indexes, GL_STATIC_DRAW);
+	qglBufferData(GL_ELEMENT_ARRAY_BUFFER, hdr->numindexes * sizeof(*indexes), indexes, GL_STATIC_DRAW);
 
 	// create the vertex buffer (empty)
 
