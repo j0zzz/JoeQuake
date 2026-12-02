@@ -2151,8 +2151,10 @@ void Mod_LoadBrushModel (model_t *mod, void *buffer)
 
 aliashdr_t	*pheader;
 
-stvert_t	stverts[MAXALIASVERTS];
-mtriangle_t	triangles[MAXALIASTRIS];
+stvert_t	*stverts;
+mtriangle_t	*triangles;
+static int	aliasstverts_capacity;
+static int	aliastriangles_capacity;
 
 // a pose is a single set of vertexes. a frame may be an animating sequence of poses
 trivertx_t	*poseverts[MAXALIASFRAMES];
@@ -2698,6 +2700,17 @@ void Mod_LoadAliasModel (model_t *mod, void *buffer)
 		Sys_Error ("Mod_LoadAliasModel: model %s has no triangles", mod->name);
 	else if (pheader->numtris > MAXALIASTRIS)
 		Sys_Error ("Mod_LoadAliasModel: model %s has too many triangles", mod->name);
+
+	if (pheader->numverts > aliasstverts_capacity)
+	{
+		stverts = Q_realloc(stverts, pheader->numverts * sizeof(*stverts));
+		aliasstverts_capacity = pheader->numverts;
+	}
+	if (pheader->numtris > aliastriangles_capacity)
+	{
+		triangles = Q_realloc(triangles, pheader->numtris * sizeof(*triangles));
+		aliastriangles_capacity = pheader->numtris;
+	}
 
 	pheader->numframes = LittleLong (pinmodel->numframes);
 	numframes = pheader->numframes;
