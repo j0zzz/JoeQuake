@@ -122,7 +122,7 @@ modestate_t	modestate = MS_UNINIT;
 void VID_MenuDraw (void);
 void VID_MenuKey (int key);
 
-LONG WINAPI MainWndProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+LRESULT WINAPI MainWndProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void AppActivate (BOOL fActive, BOOL minimize);
 char *VID_GetModeDescription (int mode);
 char *VID_GetExtModeDescription(int mode);
@@ -1014,7 +1014,7 @@ void MW_Hook_Message (long buttons);
 Main Window procedure
 =============
 */
-LONG WINAPI MainWndProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+LRESULT WINAPI MainWndProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
 	int	fActive, fMinimized, temp;
 	LONG	lRet = 1;

@@ -19,19 +19,19 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 // net_wins.h
 
-int WINS_Init (void);
+net_socket_t WINS_Init (void);
 void WINS_Shutdown (void);
 void WINS_Listen (qboolean state);
-int WINS_OpenSocket (int port);
-int WINS_CloseSocket (int socket);
-int WINS_Connect (int socket, struct qsockaddr *addr);
-int WINS_CheckNewConnections (void);
-int WINS_Read (int socket, byte *buf, int len, struct qsockaddr *addr);
-int WINS_Write (int socket, byte *buf, int len, struct qsockaddr *addr);
-int WINS_Broadcast (int socket, byte *buf, int len);
+net_socket_t WINS_OpenSocket (int port);
+int WINS_CloseSocket (net_socket_t socket);
+int WINS_Connect (net_socket_t socket, struct qsockaddr *addr);
+net_socket_t WINS_CheckNewConnections (void);
+int WINS_Read (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr);
+int WINS_Write (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr);
+int WINS_Broadcast (net_socket_t socket, byte *buf, int len);
 char *WINS_AddrToString (struct qsockaddr *addr);
 int WINS_StringToAddr (char *string, struct qsockaddr *addr);
-int WINS_GetSocketAddr (int socket, struct qsockaddr *addr);
+int WINS_GetSocketAddr (net_socket_t socket, struct qsockaddr *addr);
 int WINS_GetNameFromAddr (struct qsockaddr *addr, char *name);
 int WINS_GetAddrFromName (char *name, struct qsockaddr *addr);
 int WINS_AddrCompare (struct qsockaddr *addr1, struct qsockaddr *addr2);
