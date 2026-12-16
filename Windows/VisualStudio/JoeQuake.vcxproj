@@ -122,6 +122,7 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <_ProjectFileVersion>10.0.21006.1</_ProjectFileVersion>
+    <VcpkgSharedIncludeDir>$(ProjectDir)..\..\vcpkg_installed\common\include</VcpkgSharedIncludeDir>
     <VcpkgInstalledDir Condition="'$(Configuration)|$(Platform)'=='GL Debug|x64' and '$(VcpkgInstalledDir)'==''">$(ProjectDir)..\..\vcpkg_installed\$(VcpkgTriplet)\</VcpkgInstalledDir>
     <VcpkgInstalledDir Condition="'$(Configuration)|$(Platform)'=='GL Release|x64' and '$(VcpkgInstalledDir)'==''">$(ProjectDir)..\..\vcpkg_installed\$(VcpkgTriplet)\</VcpkgInstalledDir>
     <VcpkgInstalledDir Condition="'$(Configuration)|$(Platform)'=='SDL Release|x64' and '$(VcpkgInstalledDir)'==''">$(ProjectDir)..\..\vcpkg_installed\$(VcpkgTriplet)\</VcpkgInstalledDir>
@@ -182,10 +183,10 @@
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>..\misc\include;..\dxsdk\Include;..\curl\include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\codecs\include;..\dxsdk\Include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;GLQUAKE;_CRT_SECURE_NO_DEPRECATE;USE_CODEC_VORBIS;USE_CODEC_MP3;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <BufferSecurityCheck>false</BufferSecurityCheck>
       <FunctionLevelLinking>false</FunctionLevelLinking>
       <PrecompiledHeader>
@@ -207,18 +208,21 @@
     </ResourceCompile>
     <Link>
       <AdditionalOptions>/MACHINE:I386 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>dxguid.lib;opengl32.lib;wsock32.lib;winmm.lib;libpng.lib;libjpeg.lib;zlib.lib;libmad.lib;libvorbis.lib;libvorbisfile.lib;libcurl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>dxguid.lib;opengl32.lib;wsock32.lib;ws2_32.lib;crypt32.lib;bcrypt.lib;secur32.lib;iphlpapi.lib;winmm.lib;libpng16.lib;jpeg.lib;libz.lib;mad.lib;vorbis.lib;vorbisfile.lib;ogg.lib;libcurl.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>.\release_gl\joequake-gl.exe</OutputFile>
       <Version>
       </Version>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <AdditionalLibraryDirectories>..\misc\lib;..\dxsdk\Lib;..\curl\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>..\codecs\lib;..\dxsdk\Lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>LIBC.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <ProgramDatabaseFile>.\release_gl/joequake-gl.pdb</ProgramDatabaseFile>
       <SubSystem>Windows</SubSystem>
       <SetChecksum>true</SetChecksum>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
+    <PostBuildEvent>
+      <Command>xcopy /Y "$(ProjectDir)..\codecs\lib\*.dll" "$(OutDir)"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='SDL Release|Win32'">
     <Midl>
@@ -234,10 +238,10 @@
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>..\misc\include;..\dxsdk\Include;..\SDL2\include;..\curl\include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\codecs\include;..\dxsdk\Include;..\SDL2\include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;GLQUAKE;_CRT_SECURE_NO_DEPRECATE;SDL2;USE_CODEC_VORBIS;USE_CODEC_MP3;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <BufferSecurityCheck>false</BufferSecurityCheck>
       <FunctionLevelLinking>false</FunctionLevelLinking>
       <PrecompiledHeader>
@@ -259,18 +263,22 @@
     </ResourceCompile>
     <Link>
       <AdditionalOptions>/MACHINE:I386 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>dxguid.lib;opengl32.lib;wsock32.lib;winmm.lib;libpng.lib;libjpeg.lib;zlib.lib;SDL2.lib;libmad.lib;libvorbis.lib;libvorbisfile.lib;libcurl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>dxguid.lib;opengl32.lib;wsock32.lib;ws2_32.lib;crypt32.lib;bcrypt.lib;secur32.lib;iphlpapi.lib;winmm.lib;libpng16.lib;jpeg.lib;libz.lib;SDL2.lib;mad.lib;vorbis.lib;vorbisfile.lib;ogg.lib;libcurl.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>.\release_sdl\joequake-gl-sdl.exe</OutputFile>
       <Version>
       </Version>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <AdditionalLibraryDirectories>..\misc\lib;..\dxsdk\Lib;..\SDL2\lib;..\curl\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>..\codecs\lib;..\dxsdk\Lib;..\SDL2\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>LIBC.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <ProgramDatabaseFile>.\release_gl/joequake-gl.pdb</ProgramDatabaseFile>
       <SubSystem>Windows</SubSystem>
       <SetChecksum>true</SetChecksum>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
+    <PostBuildEvent>
+      <Command>copy /Y "$(ProjectDir)..\SDL2\lib\SDL2.dll" "$(OutDir)SDL2.dll"
+xcopy /Y "$(ProjectDir)..\codecs\lib\*.dll" "$(OutDir)"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Direct3D Release|Win32'">
     <Midl>
@@ -286,10 +294,10 @@
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>..\misc\include;..\dxsdk\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(VcpkgSharedIncludeDir);..\misc-x86\include;..\misc\include;..\dxsdk\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;GLQUAKE;_CRT_SECURE_NO_DEPRECATE;USEFAKEGL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <BufferSecurityCheck>false</BufferSecurityCheck>
       <FunctionLevelLinking>false</FunctionLevelLinking>
       <PrecompiledHeader>
@@ -311,18 +319,23 @@
     </ResourceCompile>
     <Link>
       <AdditionalOptions>/MACHINE:I386 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>dxguid.lib;d3d8.lib;d3dx8.lib;wsock32.lib;winmm.lib;libpng.lib;libjpeg.lib;zlib.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>dxguid.lib;d3d8.lib;d3dx8.lib;wsock32.lib;winmm.lib;libpng16.lib;jpeg.lib;libz.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>.\release_d3d\joequake-d3d.exe</OutputFile>
       <Version>
       </Version>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <AdditionalLibraryDirectories>..\misc\lib;..\dxsdk\Lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>..\misc-x86\lib;..\misc\lib;..\dxsdk\Lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>LIBC.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <ProgramDatabaseFile>.\release_d3d/joequake-d3d.pdb</ProgramDatabaseFile>
       <SubSystem>Windows</SubSystem>
       <SetChecksum>true</SetChecksum>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
+    <PostBuildEvent>
+      <Command>copy /Y "$(ProjectDir)..\misc-x86\bin\jpeg62.dll" "$(OutDir)jpeg62.dll"
+copy /Y "$(ProjectDir)..\misc-x86\bin\libpng16.dll" "$(OutDir)libpng16.dll"
+copy /Y "$(ProjectDir)..\misc-x86\bin\libz.dll" "$(OutDir)libz.dll"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='GL Debug|Win32'">
     <Midl>
@@ -334,12 +347,12 @@
     </Midl>
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>..\misc\include;..\dxsdk\Include;..\curl\include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\codecs\include;..\dxsdk\Include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;GLQUAKE;_CRT_SECURE_NO_DEPRECATE;USE_CODEC_VORBIS;USE_CODEC_MP3;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>false</StringPooling>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
       <SmallerTypeCheck>false</SmallerTypeCheck>
-      <RuntimeLibrary>MultiThreaded</RuntimeLibrary>
+      <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
       <StructMemberAlignment>Default</StructMemberAlignment>
       <BufferSecurityCheck>true</BufferSecurityCheck>
       <FunctionLevelLinking>true</FunctionLevelLinking>
@@ -363,13 +376,13 @@
     </ResourceCompile>
     <Link>
       <AdditionalOptions>/MACHINE:I386 %(AdditionalOptions)</AdditionalOptions>
-      <AdditionalDependencies>dxguid.lib;opengl32.lib;wsock32.lib;winmm.lib;libpng.lib;libjpeg.lib;zlib.lib;libmad.lib;libvorbis.lib;libvorbisfile.lib;libcurl.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <AdditionalDependencies>dxguid.lib;opengl32.lib;wsock32.lib;ws2_32.lib;crypt32.lib;bcrypt.lib;secur32.lib;iphlpapi.lib;winmm.lib;libpng16.lib;jpeg.lib;libz.lib;mad.lib;vorbis.lib;vorbisfile.lib;ogg.lib;libcurl.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <ShowProgress>NotSet</ShowProgress>
       <OutputFile>.\debug_gl\joequake-gl-DEV.exe</OutputFile>
       <Version>
       </Version>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <AdditionalLibraryDirectories>..\misc\lib;..\dxsdk\Lib;..\curl\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>..\codecs\lib;..\dxsdk\Lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>LIBC.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ProgramDatabaseFile>.\debug_gl/joequake-gl.pdb</ProgramDatabaseFile>
@@ -378,7 +391,8 @@
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy ".\debug_gl\joequake-gl-DEV.exe" ".\..\..\..\TEST" /Y</Command>
+      <Command>xcopy /Y "$(ProjectDir)..\codecs\lib\*.dll" "$(OutDir)"
+xcopy ".\debug_gl\joequake-gl-DEV.exe" ".\..\..\..\TEST" /Y</Command>
     </PostBuildEvent>
     <Manifest>
       <EnableDpiAwareness>true</EnableDpiAwareness>
@@ -394,7 +408,7 @@
     </Midl>
     <ClCompile>
       <Optimization>Disabled</Optimization>
-      <AdditionalIncludeDirectories>..\misc-x64\include;..\misc\include;..\curl\include;..\dxsdk\Include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\codecs\include;..\dxsdk\Include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;_DEBUG;_WINDOWS;GLQUAKE;_CRT_SECURE_NO_DEPRECATE;USE_CODEC_VORBIS;USE_CODEC_MP3;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>false</StringPooling>
       <BasicRuntimeChecks>EnableFastChecks</BasicRuntimeChecks>
@@ -424,7 +438,7 @@
       <AdditionalDependencies>dxguid.lib;opengl32.lib;wsock32.lib;winmm.lib;libpng16.lib;jpeg.lib;libz.lib;mad.lib;vorbis.lib;vorbisfile.lib;ogg.lib;libcurl.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>.\x64\debug_gl\joequake-gl-DEV.exe</OutputFile>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <AdditionalLibraryDirectories>..\misc-x64\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>..\codecs\lib64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>LIBC.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ProgramDatabaseFile>.\x64\debug_gl\joequake-gl.pdb</ProgramDatabaseFile>
@@ -433,7 +447,7 @@
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /Y "$(ProjectDir)..\misc-x64\bin\*.dll" "$(OutDir)"
+      <Command>xcopy /Y "$(ProjectDir)..\codecs\lib64\*.dll" "$(OutDir)"
 xcopy ".\x64\debug_gl\joequake-gl-DEV.exe" ".\..\..\..\TEST" /Y</Command>
     </PostBuildEvent>
     <Manifest>
@@ -454,7 +468,7 @@ xcopy ".\x64\debug_gl\joequake-gl-DEV.exe" ".\..\..\..\TEST" /Y</Command>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>..\misc-x64\include;..\misc\include;..\curl\include;..\dxsdk\Include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\codecs\include;..\dxsdk\Include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;GLQUAKE;_CRT_SECURE_NO_DEPRECATE;USE_CODEC_VORBIS;USE_CODEC_MP3;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
@@ -483,7 +497,7 @@ xcopy ".\x64\debug_gl\joequake-gl-DEV.exe" ".\..\..\..\TEST" /Y</Command>
       <AdditionalDependencies>dxguid.lib;opengl32.lib;wsock32.lib;winmm.lib;libpng16.lib;jpeg.lib;libz.lib;mad.lib;vorbis.lib;vorbisfile.lib;ogg.lib;libcurl.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>.\x64\release_gl\joequake-gl.exe</OutputFile>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <AdditionalLibraryDirectories>..\misc-x64\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>..\codecs\lib64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ProgramDatabaseFile>.\x64\release_gl\joequake-gl.pdb</ProgramDatabaseFile>
       <SubSystem>Windows</SubSystem>
@@ -491,7 +505,7 @@ xcopy ".\x64\debug_gl\joequake-gl-DEV.exe" ".\..\..\..\TEST" /Y</Command>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
     <PostBuildEvent>
-      <Command>xcopy /Y "$(ProjectDir)..\misc-x64\bin\*.dll" "$(OutDir)"</Command>
+      <Command>xcopy /Y "$(ProjectDir)..\codecs\lib64\*.dll" "$(OutDir)"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='SDL Release|x64'">
@@ -508,7 +522,7 @@ xcopy ".\x64\debug_gl\joequake-gl-DEV.exe" ".\..\..\..\TEST" /Y</Command>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>..\misc-x64\include;..\misc\include;..\curl\include;..\dxsdk\Include;..\SDL2\include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\codecs\include;..\dxsdk\Include;..\SDL2\include;..\OpenGL;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;GLQUAKE;_CRT_SECURE_NO_DEPRECATE;SDL2;USE_CODEC_VORBIS;USE_CODEC_MP3;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
@@ -537,7 +551,7 @@ xcopy ".\x64\debug_gl\joequake-gl-DEV.exe" ".\..\..\..\TEST" /Y</Command>
       <AdditionalDependencies>dxguid.lib;opengl32.lib;wsock32.lib;winmm.lib;libpng16.lib;jpeg.lib;libz.lib;SDL2.lib;SDL2main.lib;mad.lib;vorbis.lib;vorbisfile.lib;ogg.lib;libcurl.lib;%(AdditionalDependencies)</AdditionalDependencies>
       <OutputFile>.\x64\release_sdl\joequake-gl-sdl.exe</OutputFile>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <AdditionalLibraryDirectories>..\SDL2\lib64;..\misc-x64\lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>..\SDL2\lib64;..\codecs\lib64;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <GenerateDebugInformation>true</GenerateDebugInformation>
       <ProgramDatabaseFile>.\x64\release_sdl\joequake-gl-sdl.pdb</ProgramDatabaseFile>
       <SubSystem>Windows</SubSystem>
@@ -546,7 +560,7 @@ xcopy ".\x64\debug_gl\joequake-gl-DEV.exe" ".\..\..\..\TEST" /Y</Command>
     </Link>
     <PostBuildEvent>
       <Command>copy /Y "$(ProjectDir)..\SDL2\lib64\SDL2.dll" "$(OutDir)SDL2.dll"
-xcopy /Y "$(ProjectDir)..\misc-x64\bin\*.dll" "$(OutDir)"</Command>
+xcopy /Y "$(ProjectDir)..\codecs\lib64\*.dll" "$(OutDir)"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
