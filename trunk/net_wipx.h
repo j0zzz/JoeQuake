@@ -19,19 +19,19 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 // net_wipx.h
 
-int WIPX_Init (void);
+net_socket_t WIPX_Init (void);
 void WIPX_Shutdown (void);
 void WIPX_Listen (qboolean state);
-int WIPX_OpenSocket (int port);
-int WIPX_CloseSocket (int socket);
-int WIPX_Connect (int socket, struct qsockaddr *addr);
-int WIPX_CheckNewConnections (void);
-int WIPX_Read (int socket, byte *buf, int len, struct qsockaddr *addr);
-int WIPX_Write (int socket, byte *buf, int len, struct qsockaddr *addr);
-int WIPX_Broadcast (int socket, byte *buf, int len);
+net_socket_t WIPX_OpenSocket (int port);
+int WIPX_CloseSocket (net_socket_t socket);
+int WIPX_Connect (net_socket_t socket, struct qsockaddr *addr);
+net_socket_t WIPX_CheckNewConnections (void);
+int WIPX_Read (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr);
+int WIPX_Write (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr);
+int WIPX_Broadcast (net_socket_t socket, byte *buf, int len);
 char *WIPX_AddrToString (struct qsockaddr *addr);
 int WIPX_StringToAddr (char *string, struct qsockaddr *addr);
-int WIPX_GetSocketAddr (int socket, struct qsockaddr *addr);
+int WIPX_GetSocketAddr (net_socket_t socket, struct qsockaddr *addr);
 int WIPX_GetNameFromAddr (struct qsockaddr *addr, char *name);
 int WIPX_GetAddrFromName (char *name, struct qsockaddr *addr);
 int WIPX_AddrCompare (struct qsockaddr *addr1, struct qsockaddr *addr2);

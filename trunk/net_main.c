@@ -21,6 +21,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 #include "net_vcr.h"
+#include <stdint.h>
 
 qsocket_t	*net_activeSockets = NULL;
 qsocket_t	*net_freeSockets = NULL;
@@ -500,12 +501,14 @@ JustDoIt:
 	return NULL;
 }
 
+#pragma pack(push, 1)
 struct
 {
 	double	time;
 	int	op;
-	long	session;
+	intptr_t	session;
 } vcrConnect;
+#pragma pack(pop)
 
 /*
 ===================
@@ -530,7 +533,7 @@ qsocket_t *NET_CheckNewConnections (void)
 			{
 				vcrConnect.time = host_time;
 				vcrConnect.op = VCR_OP_CONNECT;
-				vcrConnect.session = (long)ret;
+				vcrConnect.session = (intptr_t)ret;
 				fwrite (&vcrConnect, 1, sizeof(vcrConnect), vcrFile);
 				fwrite (ret->address, 1, NET_NAMELEN, vcrFile);
 			}
@@ -571,14 +574,16 @@ void NET_Close (qsocket_t *sock)
 	NET_FreeQSocket (sock);
 }
 
+#pragma pack(push, 1)
 struct
 {
 	double	time;
 	int	op;
-	long	session;
+	intptr_t	session;
 	int	ret;
 	int	len;
 } vcrGetMessage;
+#pragma pack(pop)
 
 extern void PrintStats (qsocket_t *s);
 
@@ -647,10 +652,10 @@ int NET_GetMessage (qsocket_t *sock)
 		{
 			vcrGetMessage.time = host_time;
 			vcrGetMessage.op = VCR_OP_GETMESSAGE;
-			vcrGetMessage.session = (long)sock;
+			vcrGetMessage.session = (intptr_t)sock;
 			vcrGetMessage.ret = ret;
 			vcrGetMessage.len = net_message.cursize;
-			fwrite (&vcrGetMessage, 1, 24, vcrFile);
+			fwrite (&vcrGetMessage, 1, sizeof(vcrGetMessage), vcrFile);
 			fwrite (net_message.data, 1, net_message.cursize, vcrFile);
 		}
 	}
@@ -660,22 +665,24 @@ int NET_GetMessage (qsocket_t *sock)
 		{
 			vcrGetMessage.time = host_time;
 			vcrGetMessage.op = VCR_OP_GETMESSAGE;
-			vcrGetMessage.session = (long)sock;
+			vcrGetMessage.session = (intptr_t)sock;
 			vcrGetMessage.ret = ret;
-			fwrite (&vcrGetMessage, 1, 20, vcrFile);
+			fwrite (&vcrGetMessage, 1, sizeof(vcrGetMessage) - sizeof(vcrGetMessage.len), vcrFile);
 		}
 	}
 
 	return ret;
 }
 
+#pragma pack(push, 1)
 struct
 {
 	double	time;
 	int	op;
-	long	session;
+	intptr_t	session;
 	int	r;
 } vcrSendMessage;
+#pragma pack(pop)
 
 // joe: cheat free from ProQuake
 byte		buff[NET_MAXMESSAGE];
@@ -730,9 +737,9 @@ int NET_SendMessage (qsocket_t *sock, sizebuf_t *data)
 	{
 		vcrSendMessage.time = host_time;
 		vcrSendMessage.op = VCR_OP_SENDMESSAGE;
-		vcrSendMessage.session = (long)sock;
+		vcrSendMessage.session = (intptr_t)sock;
 		vcrSendMessage.r = r;
-		fwrite (&vcrSendMessage, 1, 20, vcrFile);
+		fwrite (&vcrSendMessage, 1, sizeof(vcrSendMessage), vcrFile);
 	}
 
 	return r;
@@ -776,9 +783,9 @@ int NET_SendUnreliableMessage (qsocket_t *sock, sizebuf_t *data)
 	{
 		vcrSendMessage.time = host_time;
 		vcrSendMessage.op = VCR_OP_SENDMESSAGE;
-		vcrSendMessage.session = (long)sock;
+		vcrSendMessage.session = (intptr_t)sock;
 		vcrSendMessage.r = r;
-		fwrite (&vcrSendMessage, 1, 20, vcrFile);
+		fwrite (&vcrSendMessage, 1, sizeof(vcrSendMessage), vcrFile);
 	}
 
 	return r;
@@ -810,9 +817,9 @@ qboolean NET_CanSendMessage (qsocket_t *sock)
 	{
 		vcrSendMessage.time = host_time;
 		vcrSendMessage.op = VCR_OP_CANSENDMESSAGE;
-		vcrSendMessage.session = (long)sock;
+		vcrSendMessage.session = (intptr_t)sock;
 		vcrSendMessage.r = r;
-		fwrite (&vcrSendMessage, 1, 20, vcrFile);
+		fwrite (&vcrSendMessage, 1, sizeof(vcrSendMessage), vcrFile);
 	}
 
 	return r;

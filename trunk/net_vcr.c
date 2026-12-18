@@ -21,6 +21,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 
 #include "quakedef.h"
 #include "net_vcr.h"
+#include <stdint.h>
 
 extern	FILE*	vcrFile;
 
@@ -29,12 +30,14 @@ extern	FILE*	vcrFile;
 // everything necessary (events, timestamps, and data) to duplicate the game
 // from the viewpoint of everything above the network layer.
 
+#pragma pack(push, 1)
 static struct
 {
 	double	time;
 	int		op;
-	long	session;
+	intptr_t	session;
 }	next;
+#pragma pack(pop)
 
 int VCR_Init (void)
 {
@@ -79,7 +82,7 @@ int VCR_GetMessage (qsocket_t *sock)
 {
 	int	ret;
 	
-	if (host_time != next.time || next.op != VCR_OP_GETMESSAGE || next.session != *(long *)(&sock->driverdata))
+	if (host_time != next.time || next.op != VCR_OP_GETMESSAGE || next.session != (intptr_t)sock->driverdata)
 		Sys_Error ("VCR missmatch");
 
 	fread (&ret, 1, sizeof(int), vcrFile);
@@ -102,7 +105,7 @@ int VCR_SendMessage (qsocket_t *sock, sizebuf_t *data)
 {
 	int	ret;
 
-	if (host_time != next.time || next.op != VCR_OP_SENDMESSAGE || next.session != *(long *)(&sock->driverdata))
+	if (host_time != next.time || next.op != VCR_OP_SENDMESSAGE || next.session != (intptr_t)sock->driverdata)
 		Sys_Error ("VCR missmatch");
 
 	fread (&ret, 1, sizeof(int), vcrFile);
@@ -117,7 +120,7 @@ qboolean VCR_CanSendMessage (qsocket_t *sock)
 {
 	qboolean	ret;
 
-	if (host_time != next.time || next.op != VCR_OP_CANSENDMESSAGE || next.session != *(long *)(&sock->driverdata))
+	if (host_time != next.time || next.op != VCR_OP_CANSENDMESSAGE || next.session != (intptr_t)sock->driverdata)
 		Sys_Error ("VCR mismatch");
 
 	fread (&ret, 1, sizeof(int), vcrFile);
@@ -158,7 +161,7 @@ qsocket_t *VCR_CheckNewConnections (void)
 	}
 
 	sock = NET_NewQSocket ();
-	*(long *)(&sock->driverdata) = next.session;
+	sock->driverdata = (void *)next.session;
 
 	fread (sock->address, 1, NET_NAMELEN, vcrFile);
 	VCR_ReadNext ();

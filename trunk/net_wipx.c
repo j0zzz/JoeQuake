@@ -28,20 +28,20 @@ extern cvar_t hostname;
 
 #define MAXHOSTNAMELEN		256
 
-static int net_acceptsocket = -1;		// socket for fielding new connections
-static int net_controlsocket;
+static net_socket_t net_acceptsocket = NET_INVALID_SOCKET;		// socket for fielding new connections
+static net_socket_t net_controlsocket;
 static struct qsockaddr broadcastaddr;
 
 extern qboolean winsock_initialized;
 extern WSADATA		winsockdata;
 
 #define IPXSOCKETS 18
-static int ipxsocket[IPXSOCKETS];
+static SOCKET ipxsocket[IPXSOCKETS];
 static int sequence[IPXSOCKETS];
 
 //=============================================================================
 
-int WIPX_Init (void)
+net_socket_t WIPX_Init (void)
 {
 	int		i;
 	char	buff[MAXHOSTNAMELEN];
@@ -51,11 +51,11 @@ int WIPX_Init (void)
 	WORD	wVersionRequested; 
 
 	if (COM_CheckParm("-noipx"))
-		return -1;
+		return NET_INVALID_SOCKET;
 
 // make sure LoadLibrary has happened successfully
 	if (!winsock_lib_initialized)
-		return -1;
+		return NET_INVALID_SOCKET;
 
 	if (winsock_initialized == 0)
 	{
@@ -64,13 +64,13 @@ int WIPX_Init (void)
 		if ((r = pWSAStartup(MAKEWORD(1, 1), &winsockdata)))
 		{
 //joe			Con_Printf ("Winsock initialization failed.\n");
-			return -1;
+			return NET_INVALID_SOCKET;
 		}
 	}
 	winsock_initialized++;
 
 	for (i=0 ; i<IPXSOCKETS ; i++)
-		ipxsocket[i] = 0;
+		ipxsocket[i] = INVALID_SOCKET;
 
 	// determine my name & address
 	if (pgethostname(buff, MAXHOSTNAMELEN) == 0)
@@ -95,12 +95,12 @@ int WIPX_Init (void)
 		}
 	}
 
-	if ((net_controlsocket = WIPX_OpenSocket (0)) == -1)
+	if ((net_controlsocket = WIPX_OpenSocket (0)) == NET_INVALID_SOCKET)
 	{
 //joe		Con_Printf ("WIPX_Init: Unable to open control socket\n");
 		if (--winsock_initialized == 0)
 			pWSACleanup ();
-		return -1;
+		return NET_INVALID_SOCKET;
 	}
 
 	((struct sockaddr_ipx *)&broadcastaddr)->sa_family = AF_IPX;
@@ -136,36 +136,37 @@ void WIPX_Listen (qboolean state)
 	// enable listening
 	if (state)
 	{
-		if (net_acceptsocket != -1)
+		if (net_acceptsocket != NET_INVALID_SOCKET)
 			return;
-		if ((net_acceptsocket = WIPX_OpenSocket (net_hostport)) == -1)
+		if ((net_acceptsocket = WIPX_OpenSocket (net_hostport)) == NET_INVALID_SOCKET)
 			Sys_Error ("WIPX_Listen: Unable to open accept socket\n");
 		return;
 	}
 
 	// disable listening
-	if (net_acceptsocket == -1)
+	if (net_acceptsocket == NET_INVALID_SOCKET)
 		return;
 	WIPX_CloseSocket (net_acceptsocket);
-	net_acceptsocket = -1;
+	net_acceptsocket = NET_INVALID_SOCKET;
 }
 
 //=============================================================================
 
-int WIPX_OpenSocket (int port)
+net_socket_t WIPX_OpenSocket (int port)
 {
-	int	handle, newsocket;
+	int	handle;
+	SOCKET	newsocket;
 	struct sockaddr_ipx address;
 	u_long	_true = 1;
 
 	for (handle=0 ; handle<IPXSOCKETS ; handle++)
-		if (ipxsocket[handle] == 0)
+		if (ipxsocket[handle] == INVALID_SOCKET)
 			break;
 	if (handle == IPXSOCKETS)
-		return -1;
+		return NET_INVALID_SOCKET;
 
 	if ((newsocket = psocket (AF_IPX, SOCK_DGRAM, NSPROTO_IPX)) == INVALID_SOCKET)
-		return -1;
+		return NET_INVALID_SOCKET;
 
 	if (pioctlsocket (newsocket, FIONBIO, &_true) == -1)
 		goto ErrorReturn;
@@ -189,54 +190,54 @@ int WIPX_OpenSocket (int port)
 
 ErrorReturn:
 	pclosesocket (newsocket);
-	return -1;
+	return NET_INVALID_SOCKET;
 }
 
 //=============================================================================
 
-int WIPX_CloseSocket (int handle)
+int WIPX_CloseSocket (net_socket_t handle)
 {
-	int	socket = ipxsocket[handle];
+	int	index = (int)handle;
 	int	ret;
 
-	ret = pclosesocket (socket);
-	ipxsocket[handle] = 0;
+	ret = pclosesocket (ipxsocket[index]);
+	ipxsocket[index] = INVALID_SOCKET;
 	return ret;
 }
 
 
 //=============================================================================
 
-int WIPX_Connect (int handle, struct qsockaddr *addr)
+int WIPX_Connect (net_socket_t handle, struct qsockaddr *addr)
 {
 	return 0;
 }
 
 //=============================================================================
 
-int WIPX_CheckNewConnections (void)
+net_socket_t WIPX_CheckNewConnections (void)
 {
 	unsigned long	available;
 
-	if (net_acceptsocket == -1)
-		return -1;
+	if (net_acceptsocket == NET_INVALID_SOCKET)
+		return NET_INVALID_SOCKET;
 
 	if (pioctlsocket (ipxsocket[net_acceptsocket], FIONREAD, &available) == -1)
 		Sys_Error ("WIPX: ioctlsocket (FIONREAD) failed\n");
 	if (available)
 		return net_acceptsocket;
 
-	return -1;
+	return NET_INVALID_SOCKET;
 }
 
 //=============================================================================
 
 static byte packetBuffer[NET_DATAGRAMSIZE + 4];
 
-int WIPX_Read (int handle, byte *buf, int len, struct qsockaddr *addr)
+int WIPX_Read (net_socket_t handle, byte *buf, int len, struct qsockaddr *addr)
 {
 	int	addrlen = sizeof (struct qsockaddr);
-	int	socket = ipxsocket[handle];
+	SOCKET	socket = ipxsocket[(int)handle];
 	int	ret;
 
 	ret = precvfrom (socket, packetBuffer, len+4, 0, (struct sockaddr *)addr, &addrlen);
@@ -260,16 +261,16 @@ int WIPX_Read (int handle, byte *buf, int len, struct qsockaddr *addr)
 
 //=============================================================================
 
-int WIPX_Broadcast (int handle, byte *buf, int len)
+int WIPX_Broadcast (net_socket_t handle, byte *buf, int len)
 {
 	return WIPX_Write (handle, buf, len, &broadcastaddr);
 }
 
 //=============================================================================
 
-int WIPX_Write (int handle, byte *buf, int len, struct qsockaddr *addr)
+int WIPX_Write (net_socket_t handle, byte *buf, int len, struct qsockaddr *addr)
 {
-	int	socket = ipxsocket[handle];
+	SOCKET	socket = ipxsocket[(int)handle];
 	int	ret;
 
 	// build packet with sequence number
@@ -346,9 +347,9 @@ int WIPX_StringToAddr (char *string, struct qsockaddr *addr)
 
 //=============================================================================
 
-int WIPX_GetSocketAddr (int handle, struct qsockaddr *addr)
+int WIPX_GetSocketAddr (net_socket_t handle, struct qsockaddr *addr)
 {
-	int	socket = ipxsocket[handle];
+	SOCKET	socket = ipxsocket[(int)handle];
 	int	addrlen = sizeof(struct qsockaddr);
 
 	memset (addr, 0, sizeof(struct qsockaddr));

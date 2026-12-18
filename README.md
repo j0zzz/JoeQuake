@@ -24,7 +24,9 @@ You can download JoeQuake Windows (x86) releases [here](https://github.com/j0zzz
 
 You can also download the latest development binaries [here](https://github.com/j0zzz/JoeQuake/releases/tag/dev-build)
 
-To build manually, use Visual Studio 2022 or 2026 with the v143 build tools.
+To build manually, use Visual Studio 2022 with the v143 C++ build tools and Windows SDK.
+The `GL Release|x64` and `SDL Release|x64` solution configurations build 64-bit Windows
+executables.
 
 ### Linux
 

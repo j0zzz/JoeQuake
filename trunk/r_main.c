@@ -222,7 +222,7 @@ void R_Init (void)
 
 // TODO: collect 386-specific code in one place
 #if id386
-	Sys_MakeCodeWriteable ((long)R_EdgeCodeStart, (long)R_EdgeCodeEnd - (long)R_EdgeCodeStart);
+	Sys_MakeCodeWriteable (R_EdgeCodeStart, (size_t)((byte *)R_EdgeCodeEnd - (byte *)R_EdgeCodeStart));
 #endif
 
 	D_Init ();
@@ -466,7 +466,7 @@ void R_ViewChanged (vrect_t *pvrect, int lineadj, float aspect)
 
 // TODO: collect 386-specific code in one place
 #if id386
-	Sys_MakeCodeWriteable ((long)R_Surf8Start, (long)R_Surf8End - (long)R_Surf8Start);
+	Sys_MakeCodeWriteable (R_Surf8Start, (size_t)((byte *)R_Surf8End - (byte *)R_Surf8Start));
 	colormap = vid.colormap;
 	R_Surf8Patch ();
 #endif	// id386

@@ -26,6 +26,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <unistd.h>
 #include <signal.h>
 #include <stdlib.h>
+#include <stdint.h>
 #include <limits.h>
 #include <sys/time.h>
 #include <sys/types.h>
@@ -43,6 +44,7 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #include <errno.h>
 
 #include "quakedef.h"
+#include <stdint.h>
 
 qboolean isDedicated = false;
 
@@ -341,14 +343,16 @@ int main (int argc, char **argv)
 Sys_MakeCodeWriteable
 ================
 */
-void Sys_MakeCodeWriteable (unsigned long startaddr, unsigned long length)
+void Sys_MakeCodeWriteable (void *startaddr, size_t length)
 {
 	int		r;
-	unsigned long	addr;
+	uintptr_t	start;
+	uintptr_t	addr;
 	int		psize = getpagesize ();
 
-	addr = (startaddr & ~(psize-1)) - psize;
-	r = mprotect ((char*)addr, length + startaddr - addr + psize, 7);
+	start = (uintptr_t)startaddr;
+	addr = (start & ~(psize-1)) - psize;
+	r = mprotect ((void *)addr, length + start - addr + psize, 7);
 
 	if (r < 0)
     		Sys_Error ("Protection change failed\n");
