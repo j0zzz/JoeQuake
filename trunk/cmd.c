@@ -792,14 +792,14 @@ void Cmd_CompleteParameter (char *partial, char *attachment)
 		READDIR_ALL_PATH(param);
 		if (!strcmp(param + strlen(param)-3, "tga"))
 		{
-			Q_strncpyz (param2, param, strlen(param)-3);
+			Q_strncpyz (param2, param, strlen(param)-2);
 			strcat (param2, "png");
 			READDIR_ALL_PATH(param2);
 			FindFilesInPak (va("%s%s", subdir, param2));
 		}
 		else if (!strcmp(param + strlen(param)-3, "dem"))
 		{
-			Q_strncpyz (param2, param, strlen(param)-3);
+			Q_strncpyz (param2, param, strlen(param)-2);
 			strcat (param2, "dz");
 			READDIR_ALL_PATH(param2);
 			FindFilesInPak (va("%s%s", subdir, param2));

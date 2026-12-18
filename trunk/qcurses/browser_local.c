@@ -310,10 +310,11 @@ void M_Demos_DisplayLocal (int cols, int rows, int start_col, int start_row) {
         Draw_AlphaFillRGB(
             start_col * 8,
             (start_row + 2 + demlist->list.cursor - demlist->list.window_start) * 8,
-            cols * 8 / Sbar_GetScaleAmount(),
-            8 / Sbar_GetScaleAmount(),
+            cols * 8,
+            8,
             BROWSER_HIGHLIGHT_COLOR,
-            0.15
+            0.15,
+            true
         );
         qcurses_print(name_box, 0, 2 + demlist->list.cursor - demlist->list.window_start, blinkstr(0x0d), false);
     }

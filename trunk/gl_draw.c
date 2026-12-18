@@ -1543,11 +1543,11 @@ Draw_AlphaFillRGB
 Fills a box of pixels with a transparent color
 =============
 */
-void Draw_AlphaFillRGB(int x, int y, int w, int h, int c, float alpha)
+void Draw_AlphaFillRGB(int x, int y, int w, int h, int c, float alpha, qboolean browser)
 {
 	float	sbar_scale;
 
-	sbar_scale = Sbar_GetScaleAmount();
+	sbar_scale = browser ? 1.0 : Sbar_GetScaleAmount();
 
 	glDisable(GL_TEXTURE_2D);
 	glEnable(GL_BLEND); //johnfitz -- for alpha
@@ -1580,7 +1580,7 @@ void Draw_BoxScaledOrigin(int x, int y, int w, int h, int c, float alpha)
 	float sbar_scale;
 	
 	sbar_scale = Sbar_GetScaleAmount();
-	Draw_AlphaFillRGB(x * sbar_scale, y * sbar_scale, w, h, c, alpha);
+	Draw_AlphaFillRGB(x * sbar_scale, y * sbar_scale, w, h, c, alpha, false);
 }
 
 /*

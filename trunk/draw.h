@@ -71,6 +71,6 @@ void Draw_TextBox(int x, int y, int width, int lines, qboolean scale);
 void Draw_AdjustConback(void);
 
 #ifdef GLQUAKE
-void Draw_AlphaFillRGB(int x, int y, int w, int h, int c, float alpha);
+void Draw_AlphaFillRGB(int x, int y, int w, int h, int c, float alpha, qboolean browser);
 void Draw_BoxScaledOrigin(int x, int y, int w, int h, int c, float alpha);
 #endif

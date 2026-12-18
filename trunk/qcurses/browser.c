@@ -1010,10 +1010,11 @@ void M_Demos_DisplayBrowser (int cols, int rows, int start_col, int start_row) {
         Draw_AlphaFillRGB(
             start_col * 8,
             (start_row + 2 + columns[COL_MAP]->list.cursor - columns[COL_MAP]->list.window_start) * 8,
-            map_box->cols * 8 / Sbar_GetScaleAmount(),
-            8 / Sbar_GetScaleAmount(),
+            map_box->cols * 8,
+            8,
             BROWSER_HIGHLIGHT_COLOR,
-            0.15
+            0.15,
+            true
         );
     }
 
@@ -1049,10 +1050,11 @@ void M_Demos_DisplayBrowser (int cols, int rows, int start_col, int start_row) {
             Draw_AlphaFillRGB(
                 (start_col + map_box->cols) * 8,
                 (start_row + 2 + columns[COL_TYPE]->list.cursor - columns[COL_TYPE]->list.window_start) * 8,
-                skill_box->cols * 8 / Sbar_GetScaleAmount(),
-                8 / Sbar_GetScaleAmount(),
+                skill_box->cols * 8,
+                8,
                 BROWSER_HIGHLIGHT_COLOR,
-                0.15
+                0.15,
+                true
             );
         }
     }
@@ -1094,10 +1096,11 @@ void M_Demos_DisplayBrowser (int cols, int rows, int start_col, int start_row) {
             Draw_AlphaFillRGB(
                 (start_col + map_box->cols + skill_box->cols) * 8,
                 (start_row + 2 + columns[COL_RECORD]->list.cursor - columns[COL_RECORD]->list.window_start) * 8,
-                time_box->cols * 8 / Sbar_GetScaleAmount(),
-                8 / Sbar_GetScaleAmount(),
+                time_box->cols * 8,
+                8,
                 BROWSER_HIGHLIGHT_COLOR,
-                0.15
+                0.15,
+                true
             );
         }
     }
@@ -1163,10 +1166,11 @@ void M_Demos_DisplayBrowser (int cols, int rows, int start_col, int start_row) {
         Draw_AlphaFillRGB(
             (start_col + map_box->cols) * 8,
             (start_row + skill_box->rows) * 8,
-            comment_box->cols * 8 / Sbar_GetScaleAmount(),
-            comment_box->rows * 8 / Sbar_GetScaleAmount(),
+            comment_box->cols * 8,
+            comment_box->rows * 8,
             BROWSER_HIGHLIGHT_COLOR,
-            0.15
+            0.15,
+            true
         );
     }
 
