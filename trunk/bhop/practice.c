@@ -452,9 +452,9 @@ void Bhop_DrawCurrentMark(bhop_data_t *history, int scale)
     /* display; the scale has to appear to provide scale independent granularity of display */
 
     Draw_AlphaFill(history->bar.x_start, y, (history->bar.x_end - history->bar.x_start) / scale, 1, BHOP_WHITE, 0.8);
-    Draw_AlphaFillRGB(history->bar.x_start, y + 1 * scale, (history->bar.x_end - history->bar.x_start) / scale, BHOP_SMALL, BHOP_LGREEN_RGB, 0.5);
+    Draw_AlphaFillRGB(history->bar.x_start, y + 1 * scale, (history->bar.x_end - history->bar.x_start) / scale, BHOP_SMALL, BHOP_LGREEN_RGB, 0.5, false);
     int color = history->on_ground ? BHOP_BLUE_RGB : BHOP_RED_RGB;
-    Draw_AlphaFillRGB(history->bar.x_mid - 1 * scale, y + 1 * scale, 2, BHOP_SMALL, color, 1.0);
+    Draw_AlphaFillRGB(history->bar.x_mid - 1 * scale, y + 1 * scale, 2, BHOP_SMALL, color, 1.0, false);
     Draw_AlphaFill(history->bar.x_start, y + (1 + BHOP_SMALL) * scale, (history->bar.x_end - history->bar.x_start) / scale, 1, BHOP_WHITE, 0.8);
 }
 
@@ -469,11 +469,11 @@ void Bhop_DrawOldMarks(bhop_data_t *history, int window, int scale)
     if (!history)
         return;
 
-    Draw_AlphaFillRGB(x - 1 * scale, y, 2, window, BHOP_GREEN_RGB, 0.3);
+    Draw_AlphaFillRGB(x - 1 * scale, y, 2, window, BHOP_GREEN_RGB, 0.3, false);
 
     while (history && i++ < window) {
         int color = history->on_ground ? BHOP_BLUE_RGB : BHOP_RED_RGB;
-        Draw_AlphaFillRGB(history->bar.x_mid - 1 * scale, y, 2, 1, color, 1.0 * (float)(window - i) / window);
+        Draw_AlphaFillRGB(history->bar.x_mid - 1 * scale, y, 2, 1, color, 1.0 * (float)(window - i) / window, false);
         y += scale;
         history = history->next;
     }
@@ -672,9 +672,9 @@ void Bhop_DrawAngleGraph(bhop_mark_t *frames, int window, int x, int y)
         int offset_mid = Bhop_BoundOffset(frames[i].x_mid, scale * 9);
         int offset_end = Bhop_BoundOffset(frames[i].x_end, scale * 9);
         if (offset_start != offset_end)
-            Draw_AlphaFillRGB((x + i) * scale, (y + 9) * scale + offset_start, 1, (offset_end - offset_start) / scale, BHOP_LGREEN_RGB, 0.8);
+            Draw_AlphaFillRGB((x + i) * scale, (y + 9) * scale + offset_start, 1, (offset_end - offset_start) / scale, BHOP_LGREEN_RGB, 0.8, false);
         if (abs(offset_mid) < 9 * scale)
-            Draw_AlphaFillRGB((x + i) * scale, (y + 9) * scale + offset_mid, 1, 1, BHOP_RED_RGB, 0.8);
+            Draw_AlphaFillRGB((x + i) * scale, (y + 9) * scale + offset_mid, 1, 1, BHOP_RED_RGB, 0.8, false);
     }
 }
 
@@ -1034,9 +1034,9 @@ void Bhop_DrawCrosshairPrestrafeVis(bhop_data_t *history, int x, int y, int scal
     int color_red = (int)round(255.0 * (1.0 - pow(color_pos, difficulty)));
     int color_bar = color_green + color_red;
 
-    Draw_AlphaFillRGB((x - 40) * scale, (y - 1) * scale, (int)round(80.0), 10, BHOP_WHITE_RGB, 1.0);
-    Draw_AlphaFillRGB((x - 40) * scale, y * scale, (int)round(80.0), 8, BHOP_BLACK_RGB, 1.0);
-    Draw_AlphaFillRGB((x - 40) * scale, y * scale, (int)round(80.0 * color_pos), 8, color_bar, 1.0);
+    Draw_AlphaFillRGB((x - 40) * scale, (y - 1) * scale, (int)round(80.0), 10, BHOP_WHITE_RGB, 1.0, false);
+    Draw_AlphaFillRGB((x - 40) * scale, y * scale, (int)round(80.0), 8, BHOP_BLACK_RGB, 1.0, false);
+    Draw_AlphaFillRGB((x - 40) * scale, y * scale, (int)round(80.0 * color_pos), 8, color_bar, 1.0, false);
 
     Q_snprintfz (str, sizeof(str), "%3.0f", speed);
     Draw_String (x * scale - (strlen(str) + 1) * charsize, y * scale, str, true);
