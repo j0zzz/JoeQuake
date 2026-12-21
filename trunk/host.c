@@ -588,12 +588,12 @@ qboolean Host_FilterTime (double time)
 			host_frametime = frametime;
 		else
 			host_frametime = realtime - oldrealtime;
-		if (cls.demoplayback)
-			host_frametime *= bound(0, cl_demospeed.value, 20);
 		oldrealtime = realtime;
 
 		if (host_framerate.value > 0)
 			host_frametime = host_framerate.value;
+		else if (cls.demoplayback && cl_demospeed.value != 1)
+			host_frametime *= bound(0, cl_demospeed.value, 20);
 		else
 			// don't allow really long or short frames
 			host_frametime = bound(0.00001, host_frametime, 0.1);
