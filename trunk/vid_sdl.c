@@ -63,7 +63,7 @@ typedef struct
 
 
 static SDL_Window* draw_context = NULL;
-static SDL_GLContext* gl_context = NULL;
+static SDL_GLContext gl_context = NULL;
 static sdlmode_t	modelist[MAX_MODE_LIST];  // Modes for showing in `vid_describemodes`
 static int		nummodes;
 static menumode_t menumodelist[MAX_MENU_MODES];
@@ -77,8 +77,10 @@ static cvar_t	vid_refreshrate = {"vid_refreshrate", "", CVAR_ARCHIVE};
 static cvar_t	vid_fullscreen = {"vid_fullscreen", "", CVAR_ARCHIVE};
 static cvar_t	vid_desktopfullscreen = {"vid_desktopfullscreen", "0", CVAR_ARCHIVE};
 static cvar_t	vid_ignoreerrors = {"vid_ignoreerrors", "0", CVAR_ARCHIVE};
+cvar_t	vid_multisamples = {"vid_multisamples", "0", CVAR_ARCHIVE};
 static qboolean OnChange_windowed_mouse(struct cvar_s *var, char *value);
 cvar_t	_windowed_mouse = {"_windowed_mouse", "1", 0, OnChange_windowed_mouse};
+int		vid_active_samples;
 
 // Stubs that are used externally.
 qboolean vid_hwgamma_enabled = false;
@@ -314,11 +316,99 @@ extern void GL_Init (void);
 extern GLuint r_gamma_texture;
 extern GLuint r_crt_texture;
 
+static int VID_ClampMultisamples (float samples)
+{
+	if (samples >= 8)
+		return 8;
+	if (samples >= 4)
+		return 4;
+	if (samples >= 2)
+		return 2;
+	return 0;
+}
+
+static SDL_GLContext VID_CreateWindowAndGLContext (int width, int height, int requested_samples)
+{
+	static const int sample_levels[] = { 8, 4, 2, 0 };
+	char last_error[256] = "";
+	const Uint32 flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN;
+	char caption[50];
+	int i;
+
+	snprintf(caption, sizeof(caption), "%s", WINDOW_TITLE_STRING);
+
+	for (i = 0; i < (int)(sizeof(sample_levels) / sizeof(sample_levels[0])); i++)
+	{
+		SDL_GLContext context;
+		int buffers = 0;
+		int samples = 0;
+		int candidate = sample_levels[i];
+
+		if (candidate > requested_samples)
+			continue;
+
+		if (SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2) < 0
+			|| SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1) < 0)
+			Sys_Error("Couldn't set GL context version: %s", SDL_GetError());
+
+		// SDL/WGL chooses the pixel format when the OpenGL window is created.
+		if (SDL_GL_SetAttribute(SDL_GL_MULTISAMPLEBUFFERS, candidate ? 1 : 0) < 0
+			|| SDL_GL_SetAttribute(SDL_GL_MULTISAMPLESAMPLES, candidate) < 0)
+		{
+			snprintf(last_error, sizeof(last_error), "%s", SDL_GetError());
+			SDL_ClearError();
+			continue;
+		}
+
+		draw_context = SDL_CreateWindow(caption, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height, flags);
+		if (!draw_context)
+		{
+			snprintf(last_error, sizeof(last_error), "%s", SDL_GetError());
+			SDL_ClearError();
+			continue;
+		}
+		SDL_SetWindowMinimumSize(draw_context, 320, 240);
+
+		context = SDL_GL_CreateContext(draw_context);
+		if (!context)
+		{
+			snprintf(last_error, sizeof(last_error), "%s", SDL_GetError());
+			SDL_ClearError();
+			SDL_DestroyWindow(draw_context);
+			draw_context = NULL;
+			continue;
+		}
+
+		if (SDL_GL_GetAttribute(SDL_GL_MULTISAMPLEBUFFERS, &buffers) < 0
+			|| SDL_GL_GetAttribute(SDL_GL_MULTISAMPLESAMPLES, &samples) < 0)
+		{
+			snprintf(last_error, sizeof(last_error), "%s", SDL_GetError());
+			SDL_ClearError();
+			SDL_GL_DeleteContext(context);
+			SDL_DestroyWindow(draw_context);
+			draw_context = NULL;
+			continue;
+		}
+
+		vid_active_samples = VID_ClampMultisamples(buffers ? (float)samples : 0);
+		if (vid_active_samples < candidate)
+		{
+			SDL_GL_DeleteContext(context);
+			SDL_DestroyWindow(draw_context);
+			draw_context = NULL;
+			continue;
+		}
+
+		return context;
+	}
+
+	Sys_Error("Couldn't create GL context with or without multisampling: %s", last_error[0] ? last_error : SDL_GetError());
+	return NULL;
+}
+
 static void SetMode (int width, int height, int refreshrate, qboolean fullscreen)
 {
 	int		temp;
-	Uint32	flags;
-	char		caption[50];
 	int		depthbits;
 
 	// so Con_Printfs don't mess us up by forcing vid and snd updates
@@ -334,22 +424,20 @@ static void SetMode (int width, int height, int refreshrate, qboolean fullscreen
 	if (SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, depthbits) < 0)
 		Sys_Error ("Couldn't set GL depth attribute: %s", SDL_GetError());
 
-	snprintf(caption, sizeof(caption), "%s", WINDOW_TITLE_STRING);
-
-	/* Create the window if needed, hidden */
+	/* Create the window and GL context if needed. The pixel format is chosen
+	 * at window creation, so the multisample attributes must be set first. */
 	if (!draw_context)
 	{
-		flags = SDL_WINDOW_OPENGL | SDL_WINDOW_HIDDEN;
-
-		if (SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 2) < 0)
-		Sys_Error ("Couldn't set GL major version attribute: %s", SDL_GetError());
-		if (SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 1) < 0)
-		Sys_Error ("Couldn't set GL minor version attribute: %s", SDL_GetError());
-		draw_context = SDL_CreateWindow (caption, SDL_WINDOWPOS_UNDEFINED, SDL_WINDOWPOS_UNDEFINED, width, height, flags);
-		if (!draw_context)
-			Sys_Error ("Couldn't create window: %s", SDL_GetError());
-
-		SDL_SetWindowMinimumSize (draw_context, 320, 240);
+		gl_context = VID_CreateWindowAndGLContext(width, height, VID_ClampMultisamples(vid_multisamples.value));
+		if (!gl_context)
+		{
+			SDL_GL_ResetAttributes();
+			Sys_Error("Couldn't create GL context: %s", SDL_GetError());
+		}
+		if (vid_active_samples < VID_ClampMultisamples(vid_multisamples.value))
+			Con_Printf("Requested %dx MSAA is unavailable; using %dx MSAA.\n", VID_ClampMultisamples(vid_multisamples.value), vid_active_samples);
+		GL_Init ();
+		GL_SetupState ();
 	}
 
 	/* Ensure the window is not fullscreen */
@@ -377,18 +465,6 @@ static void SetMode (int width, int height, int refreshrate, qboolean fullscreen
 
 	SDL_ShowWindow (draw_context);
 	SDL_RaiseWindow (draw_context);
-
-	/* Create GL context if needed */
-	if (!gl_context) {
-		gl_context = SDL_GL_CreateContext(draw_context);
-		if (!gl_context)
-		{
-			SDL_GL_ResetAttributes();
-			Sys_Error("Couldn't create GL context: %s", SDL_GetError());
-		}
-		GL_Init ();
-		GL_SetupState ();
-	}
 
 	vid.width = vid.conwidth = VID_GetCurrentWidth();
 	vid.height = vid.conheight = VID_GetCurrentHeight();
@@ -624,7 +700,9 @@ void VID_Init (unsigned char *palette)
 	Cvar_Register (&vid_fullscreen);
 	Cvar_Register (&vid_desktopfullscreen);
 	Cvar_Register (&vid_ignoreerrors);
+	Cvar_Register (&vid_multisamples);
 	Cvar_Register (&_windowed_mouse);
+	COM_LoadEarlyCvar (&vid_multisamples);
 
 	Cmd_AddCommand ("vid_describemodes", VID_DescribeModes_f);
 	Cmd_AddCommand ("vid_forcemode", VID_ForceMode_f);

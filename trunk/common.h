@@ -290,6 +290,8 @@ void COM_CreatePath (char *path);
 qboolean COM_FindFile (char *filename);
 qboolean COM_WriteFile (char *filename, void *data, int len);
 int COM_FOpenFile (char *filename, FILE **file);
+struct cvar_s;
+void COM_LoadEarlyCvar (struct cvar_s *var);
 qboolean COM_IsAbsolutePath (char *path);
 
 byte *COM_LoadFile (char *path, int usehunk);
