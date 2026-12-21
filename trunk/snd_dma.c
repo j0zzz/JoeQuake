@@ -95,7 +95,7 @@ cvar_t	s_ambientfade = {"ambient_fade", "100"};
 cvar_t	s_noextraupdate = {"snd_noextraupdate", "0"};
 cvar_t	s_show = {"snd_show", "0"};
 cvar_t	s_mixahead = {"_snd_mixahead", "0.1", CVAR_ARCHIVE};
-cvar_t	s_khz = {"s_khz", "11", CVAR_INIT};
+cvar_t	s_khz = {"s_khz", "11", CVAR_ARCHIVE};
 
 // ====================================================================
 // User-setable variables
@@ -194,6 +194,7 @@ void S_Init (void)
 	Cvar_Register (&s_show);
 	Cvar_Register (&s_mixahead);
 	Cvar_Register (&s_khz);
+	COM_LoadEarlyCvar (&s_khz);
 
 	if (COM_CheckParm("-nosound"))
 		return;

@@ -469,6 +469,13 @@ Turns vertical synchronization on/off, `0` by default.
 If not equals to `0`, overrides the monitor's refresh rate to the given value.
 `0` by default.
 
+##### `vid_multisamples`
+
+Sets the OpenGL multisample anti-aliasing (MSAA) level. Supported values are
+`0` (off), `2`, `4`, and `8` samples. The setting is applied when the game
+starts; restart after changing it. If the requested level is unavailable, the
+game falls back to a lower supported level. `0` by default.
+
 #### OpenGL
 
 ##### `gamma` (or `gl_gamma`)  

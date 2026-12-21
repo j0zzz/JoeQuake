@@ -1694,6 +1694,62 @@ int COM_FOpenFile (char *filename, FILE **file)
 
 /*
 =================
+COM_LoadEarlyCvar
+
+Loads a cvar's value from config.cfg before the config is executed normally.
+Use for cvars whose value is needed during startup. Explicit +set overrides
+the saved config value.
+=================
+*/
+void COM_LoadEarlyCvar (cvar_t *var)
+{
+	FILE *config;
+	char line[1024];
+	char value[1024];
+	int i;
+
+	if (!var)
+		return;
+
+	for (i = 1; i < COM_Argc() - 2; i++)
+	{
+		if (!Q_strcasecmp(COM_Argv(i), "+set")
+			&& !Q_strcasecmp(COM_Argv(i + 1), var->name))
+			return;
+	}
+
+	if (COM_FOpenFile ("config.cfg", &config) == -1)
+		return;
+
+	while (fgets(line, sizeof(line), config))
+	{
+		char *data = COM_Parse(line);
+
+		if (!data)
+			continue;
+
+		if (!Q_strcasecmp(com_token, "set"))
+		{
+			data = COM_Parse(data);
+			if (!data || Q_strcasecmp(com_token, var->name))
+				continue;
+		}
+		else if (Q_strcasecmp(com_token, var->name))
+			continue;
+
+		data = COM_Parse(data);
+		if (!data)
+			continue;
+
+		Q_strncpyz(value, com_token, sizeof(value));
+		Cvar_Set(var, value);
+	}
+
+	fclose(config);
+}
+
+/*
+=================
 COM_LoadFile
 
 Filename are reletive to the quake directory.

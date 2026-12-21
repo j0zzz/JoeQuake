@@ -4114,8 +4114,10 @@ qboolean M_ColorChooser_Mouse_Event(const mouse_state_t *ms, colorchooser_t csty
 /* SOUND OPTIONS MENU */
 
 #define	SOUND_ITEMS	3
+#define SOUND_QUALITY_ITEMS 3
 
 int	sound_cursor = 0;
+static float sound_quality_values[SOUND_QUALITY_ITEMS] = { 11, 22, 44 };
 
 menu_window_t sound_window;
 menu_window_t sound_slider_volume_window;
@@ -4131,7 +4133,6 @@ void M_Menu_Sound_f(void)
 void M_Sound_Draw(void)
 {
 	mpic_t	*p;
-	char	sound_quality[10];
 	int		lx = 0, ly = 0;
 
 	//M_DrawTransPic(16, 4, Draw_CachePic("gfx/qplaque.lmp"));
@@ -4145,8 +4146,7 @@ void M_Sound_Draw(void)
 	M_DrawSliderFloat(220, 40, bgmvolume.value, bgmvolume.value, &sound_slider_bgmvolume_window);
 
 	M_Print_GetPoint(16, 48, &lx, &ly, "         Sound quality", sound_cursor == 2);
-	sprintf(sound_quality, "%s KHz", s_khz.string);
-	M_Print(220, 48, sound_quality);
+	M_Print(220, 48, va("%s KHz", s_khz.string));
 
 	sound_window.w = (24 + 17) * 8; // presume 8 pixels for each letter
 	sound_window.h = ly - sound_window.y + 8;
@@ -4157,8 +4157,8 @@ void M_Sound_Draw(void)
 	if (sound_cursor == 2)
 	{
 		M_PrintWhite(2 * 8, 176 + 8 * 2, "Hint:");
-		M_Print(2 * 8, 176 + 8 * 3, "Sound quality must be set from the");
-		M_Print(2 * 8, 176 + 8 * 4, "command line with +set s_khz <22 or 44>");
+		M_Print(2 * 8, 176 + 8 * 3, "Left/right: 11, 22 or 44 KHz.");
+		M_Print(2 * 8, 176 + 8 * 4, "Restart game to apply change.");
 	}
 }
 
@@ -4179,6 +4179,10 @@ void M_Sound_KeyboardSlider(int dir)
 		bgmvolume.value = bound(0.0f, bgmvolume.value, 1.0f);
 		Cvar_SetValue(&bgmvolume, bgmvolume.value);
 		break;
+
+	case 2:	// sound quality
+		AdjustSliderBasedOnArrayOfValues(dir, sound_quality_values, SOUND_QUALITY_ITEMS, &s_khz);
+		break;
 	}
 }
 
@@ -4197,6 +4201,7 @@ void M_Sound_Key(int k)
 		switch (sound_cursor)
 		{
 		case 2:
+			AdjustSliderBasedOnArrayOfValues(1, sound_quality_values, SOUND_QUALITY_ITEMS, &s_khz);
 			break;
 
 		default:
@@ -4692,6 +4697,47 @@ qboolean M_View_Mouse_Event(const mouse_state_t *ms)
 
 int opengl_cursor = 0;
 
+#ifdef SDL2
+extern cvar_t vid_multisamples;
+extern int vid_active_samples;
+
+#define ANTIALIASING_ITEMS 4
+static float antialiasing_values[ANTIALIASING_ITEMS] = { 0, 2, 4, 8 };
+
+static int M_AntialiasingSamples(float samples)
+{
+	if (samples >= 8)
+		return 8;
+	if (samples >= 4)
+		return 4;
+	if (samples >= 2)
+		return 2;
+	return 0;
+}
+
+static char *M_AntialiasingName(float samples)
+{
+	switch (M_AntialiasingSamples(samples))
+	{
+	case 2: return "2x MSAA";
+	case 4: return "4x MSAA";
+	case 8: return "8x MSAA";
+	default: return "Off";
+	}
+}
+
+static const char *M_AntialiasingShortName(float samples)
+{
+	switch (M_AntialiasingSamples(samples))
+	{
+	case 2: return "2x";
+	case 4: return "4x";
+	case 8: return "8x";
+	default: return "Off";
+	}
+}
+#endif
+
 menu_window_t opengl_window;
 menu_window_t opengl_slider_wateralpha_window;
 menu_window_t opengl_slider_waterfog_density_window;
@@ -4775,6 +4821,14 @@ void M_Renderer_Draw(void)
 	M_Print_GetPoint(16, 152, &lx, &ly, "   Smooth console font", opengl_cursor == 15);
 	M_DrawCheckbox(220, 152, gl_smoothfont.value);
 
+#ifdef SDL2
+	M_Print_GetPoint(16, 160, &lx, &ly, "          Antialiasing", opengl_cursor == 16);
+	if (M_AntialiasingSamples(vid_multisamples.value) != vid_active_samples)
+		M_Print(220, 160, va("%s/%s", M_AntialiasingShortName(vid_multisamples.value), M_AntialiasingShortName(vid_active_samples)));
+	else
+		M_Print(220, 160, M_AntialiasingName(vid_multisamples.value));
+#endif
+
 	M_Print_GetPoint(16, 168, &lx, &ly, "  Set high performance", opengl_cursor == 17);
 
 	M_Print_GetPoint(16, 176, &lx, &ly, "      Set high quality", opengl_cursor == 18);
@@ -4783,11 +4837,24 @@ void M_Renderer_Draw(void)
 	opengl_window.h = ly - opengl_window.y + 8;
 
 	// don't draw cursor if we're on a spacing line
+#ifdef SDL2
+	if (opengl_cursor == 5 || opengl_cursor == 7 || opengl_cursor == 12)
+#else
 	if (opengl_cursor == 5 || opengl_cursor == 7 || opengl_cursor == 12 || opengl_cursor == 16)
+#endif
 		return;
 
 	// cursor
 	M_DrawCharacter(200, 32 + opengl_cursor * 8, 12 + ((int)(realtime * 4) & 1));
+
+#ifdef SDL2
+	if (opengl_cursor == 16)
+	{
+		M_PrintWhite(16, 200, "Hint:");
+		M_Print(16, 208, "Restart game to apply antialiasing.");
+		M_Print(16, 216, "Unsupported levels fall back.");
+	}
+#endif
 }
 
 void M_Renderer_KeyboardSlider(int dir)
@@ -4813,6 +4880,12 @@ void M_Renderer_KeyboardSlider(int dir)
 		gl_ringalpha.value = bound(0, gl_ringalpha.value, 1);
 		Cvar_SetValue(&gl_ringalpha, gl_ringalpha.value);
 		break;
+
+#ifdef SDL2
+	case 16:
+		AdjustSliderBasedOnArrayOfValues(dir, antialiasing_values, ANTIALIASING_ITEMS, &vid_multisamples);
+		break;
+#endif
 	}
 }
 
@@ -4934,6 +5007,12 @@ void M_Renderer_Key(int k)
 			Cvar_SetValue(&gl_smoothfont, !gl_smoothfont.value);
 			break;
 
+#ifdef SDL2
+		case 16:
+			AdjustSliderBasedOnArrayOfValues(1, antialiasing_values, ANTIALIASING_ITEMS, &vid_multisamples);
+			break;
+#endif
+
 		case 17:
 			Cvar_Set(&gl_texturemode, "GL_LINEAR_MIPMAP_NEAREST");
 			Cvar_SetValue(&gl_picmip, 3);
@@ -4983,9 +5062,17 @@ void M_Renderer_Key(int k)
 		}
 	}
 
+#ifdef SDL2
+	if (k == K_UPARROW && (opengl_cursor == 5 || opengl_cursor == 7 || opengl_cursor == 12))
+#else
 	if (k == K_UPARROW && (opengl_cursor == 5 || opengl_cursor == 7 || opengl_cursor == 12 || opengl_cursor == 16))
+#endif
 		opengl_cursor--;
+#ifdef SDL2
+	else if (k == K_DOWNARROW && (opengl_cursor == 5 || opengl_cursor == 7 || opengl_cursor == 12))
+#else
 	else if (k == K_DOWNARROW && (opengl_cursor == 5 || opengl_cursor == 7 || opengl_cursor == 12 || opengl_cursor == 16))
+#endif
 		opengl_cursor++;
 }
 
