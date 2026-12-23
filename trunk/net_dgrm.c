@@ -536,7 +536,7 @@ void Strip_Port (char *ch)
 static qboolean testInProgress = false;
 static	int	testPollCount;
 static	int	testDriver;
-static	int	testSocket;
+static	net_socket_t	testSocket;
 
 static void Test_Poll (void);
 PollProcedure	testPollProcedure = {NULL, 0.0, Test_Poll};
@@ -650,7 +650,7 @@ static void Test_f (void)
 
 JustDoIt:
 	testSocket = dfunc.OpenSocket(0);
-	if (testSocket == -1)
+	if (testSocket == NET_INVALID_SOCKET)
 	{	// joe: added error message from ProQuake
 		Con_Printf ("Could not open socket\n");
 		return;
@@ -800,7 +800,7 @@ static void Test2_f (void)
 
 JustDoIt:
 	testSocket = dfunc.OpenSocket(0);
-	if (testSocket == -1)
+	if (testSocket == NET_INVALID_SOCKET)
 	{	// joe: added error message from ProQuake
 		Con_Printf ("Could not open socket\n");
 		return;
@@ -950,7 +950,7 @@ static void Rcon_f (void)
 
 JustDoIt:
 	testSocket = dfunc.OpenSocket(0);
-	if (testSocket == -1)			
+	if (testSocket == NET_INVALID_SOCKET)
 	{
 		Con_Printf ("Could not open socket\n");
 		return;
@@ -974,7 +974,8 @@ JustDoIt:
 
 int Datagram_Init (void)
 {
-	int	i, csock;
+	int	i;
+	net_socket_t	csock;
 
 	myDriverLevel = net_driverlevel;
 	Cmd_AddCommand ("net_stats", NET_Stats_f);
@@ -985,7 +986,7 @@ int Datagram_Init (void)
 	for (i=0 ; i<net_numlandrivers ; i++)
 	{
 		csock = net_landrivers[i].Init();
-		if (csock == -1)
+		if (csock == NET_INVALID_SOCKET)
 			continue;
 		net_landrivers[i].initialized = true;
 		net_landrivers[i].controlSock = csock;
@@ -1030,7 +1031,7 @@ void Datagram_Listen (qboolean state)
 			net_landrivers[i].Listen (state);
 }
 
-qsocket_t *Datagram_Reject (char *message, int acceptsock, struct qsockaddr *addr)
+qsocket_t *Datagram_Reject (char *message, net_socket_t acceptsock, struct qsockaddr *addr)
 {
 	SZ_Clear (&net_message);
 	// save space for the header, filled in later
@@ -1049,14 +1050,15 @@ extern	uint32_t	qsmackAddr;	// joe: allow qsmack bots to connect to server
 
 static qsocket_t *_Datagram_CheckNewConnections (void)
 {
-	int		newsock, acceptsock, len, command, control, ret;
+	net_socket_t	newsock, acceptsock;
+	int		len, command, control, ret;
 	byte		mod, mod_version, mod_flags;
 	qsocket_t	*sock, *s;
 	struct qsockaddr clientaddr;
 	struct qsockaddr newaddr;
 
 	acceptsock = dfunc.CheckNewConnections();
-	if (acceptsock == -1)
+	if (acceptsock == NET_INVALID_SOCKET)
 		return NULL;
 
 	SZ_Clear (&net_message);
@@ -1296,7 +1298,7 @@ static qsocket_t *_Datagram_CheckNewConnections (void)
 
 	// allocate a network socket
 	newsock = dfunc.OpenSocket(0);
-	if (newsock == -1)
+	if (newsock == NET_INVALID_SOCKET)
 	{
 		NET_FreeQSocket (sock);
 		return NULL;
@@ -1476,7 +1478,8 @@ static qsocket_t *_Datagram_Connect (char *host)
 	struct qsockaddr sendaddr;
 	struct qsockaddr readaddr;
 	qsocket_t	*sock;
-	int		newsock, clientsock, ret, len, reps;
+	net_socket_t	newsock, clientsock;
+	int		ret, len, reps;
 	double		start_time;
 	int		control;
 	char		*reason;
@@ -1489,7 +1492,7 @@ static qsocket_t *_Datagram_Connect (char *host)
 	}
 
 	newsock = dfunc.OpenSocket(0);
-	if (newsock == -1)
+	if (newsock == NET_INVALID_SOCKET)
 		return NULL;
 
 	if (!(sock = NET_NewQSocket()))
@@ -1664,7 +1667,7 @@ static qsocket_t *_Datagram_Connect (char *host)
 	if (sock->mod == MOD_JOEQUAKE && sock->mod_version >= 34)
 	{
 		clientsock = dfunc.OpenSocket(0);
-		if (clientsock == -1)
+		if (clientsock == NET_INVALID_SOCKET)
 			goto ErrorReturn;
 		dfunc.CloseSocket(newsock);
 		newsock = clientsock;

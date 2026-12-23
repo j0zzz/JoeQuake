@@ -1,0 +1,13 @@
+{
+  "name": "joequake",
+  "version-string": "1.0.0",
+  "builtin-baseline": "d7174ea7ca8398c3aa270ce7d8e48470913fd71b",
+  "dependencies": [
+    "curl",
+    "libjpeg-turbo",
+    "libmad",
+    "libpng",
+    "libvorbis",
+    "zlib"
+  ]
+}

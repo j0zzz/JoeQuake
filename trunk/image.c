@@ -496,7 +496,7 @@ byte *Image_LoadPNG (FILE *fin, char *filename, int matchwidth, int matchheight)
 		return NULL;
 	}
 
-#ifdef _WIN32
+#if PNG_LIBPNG_VER < 10500
 	if (setjmp(png_ptr->jmpbuf))
 #else
 	if (setjmp(png_jmpbuf(png_ptr)))
@@ -534,7 +534,7 @@ byte *Image_LoadPNG (FILE *fin, char *filename, int matchwidth, int matchheight)
 	}
 
 	if (colortype == PNG_COLOR_TYPE_GRAY && bitdepth < 8)
-#ifdef _WIN32
+#if PNG_LIBPNG_VER < 10400
 		png_set_gray_1_2_4_to_8 (png_ptr);
 #else
 		png_set_expand_gray_1_2_4_to_8 (png_ptr);
@@ -624,7 +624,7 @@ int Image_WritePNG (char *filename, int compression, byte *pixels, int width, in
 		return false;
 	}
 
-#ifdef _WIN32
+#if PNG_LIBPNG_VER < 10500
 	if (setjmp(png_ptr->jmpbuf))
 #else
 	if (setjmp(png_jmpbuf(png_ptr)))
@@ -701,7 +701,7 @@ int Image_WritePNGPLTE (char *filename, int compression,
 		return false;
 	}
 
-#ifdef _WIN32
+#if PNG_LIBPNG_VER < 10500
 	if (setjmp(png_ptr->jmpbuf))
 #else
 	if (setjmp(png_jmpbuf(png_ptr)))

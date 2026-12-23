@@ -19,6 +19,11 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 // net.h -- quake's interface to the networking layer
 
+#include <stdint.h>
+
+typedef uintptr_t net_socket_t;
+#define NET_INVALID_SOCKET ((net_socket_t)-1)
+
 struct qsockaddr
 {
 	short		sa_family;
@@ -142,7 +147,7 @@ typedef struct qsocket_s
 	
 	int				driver;
 	int				landriver;
-	int				socket;
+	net_socket_t	socket;
 	void			*driverdata;
 
 	unsigned int	ackSequence;
@@ -176,20 +181,20 @@ typedef struct
 {
 	char		*name;
 	qboolean	initialized;
-	int		controlSock;
-	int		(*Init) (void);
+	net_socket_t	controlSock;
+	net_socket_t	(*Init) (void);
 	void		(*Shutdown) (void);
 	void		(*Listen) (qboolean state);
-	int 		(*OpenSocket) (int port);
-	int 		(*CloseSocket) (int socket);
-	int 		(*Connect) (int socket, struct qsockaddr *addr);
-	int 		(*CheckNewConnections) (void);
-	int 		(*Read) (int socket, byte *buf, int len, struct qsockaddr *addr);
-	int 		(*Write) (int socket, byte *buf, int len, struct qsockaddr *addr);
-	int 		(*Broadcast) (int socket, byte *buf, int len);
+	net_socket_t	(*OpenSocket) (int port);
+	int 		(*CloseSocket) (net_socket_t socket);
+	int 		(*Connect) (net_socket_t socket, struct qsockaddr *addr);
+	net_socket_t	(*CheckNewConnections) (void);
+	int 		(*Read) (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr);
+	int 		(*Write) (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr);
+	int 		(*Broadcast) (net_socket_t socket, byte *buf, int len);
 	char 		*(*AddrToString) (struct qsockaddr *addr);
 	int 		(*StringToAddr) (char *string, struct qsockaddr *addr);
-	int 		(*GetSocketAddr) (int socket, struct qsockaddr *addr);
+	int		(*GetSocketAddr) (net_socket_t socket, struct qsockaddr *addr);
 	int 		(*GetNameFromAddr) (struct qsockaddr *addr, char *name);
 	int 		(*GetAddrFromName) (char *name, struct qsockaddr *addr);
 	int		(*AddrCompare) (struct qsockaddr *addr1, struct qsockaddr *addr2);
