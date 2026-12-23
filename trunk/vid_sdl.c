@@ -410,6 +410,7 @@ static void SetMode (int width, int height, int refreshrate, qboolean fullscreen
 {
 	int		temp;
 	int		depthbits;
+	int		stencilbits;
 
 	// so Con_Printfs don't mess us up by forcing vid and snd updates
 	temp = scr_disabled_for_loading;
@@ -423,6 +424,8 @@ static void SetMode (int width, int height, int refreshrate, qboolean fullscreen
 	depthbits = 24;
 	if (SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, depthbits) < 0)
 		Sys_Error ("Couldn't set GL depth attribute: %s", SDL_GetError());
+	if (SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8) < 0)
+		Sys_Error ("Couldn't set GL stencil attribute: %s", SDL_GetError());
 
 	/* Create the window and GL context if needed. The pixel format is chosen
 	 * at window creation, so the multisample attributes must be set first. */
@@ -481,6 +484,16 @@ static void SetMode (int width, int height, int refreshrate, qboolean fullscreen
 		depthbits = 0;
 		SDL_ClearError();
 	}
+
+	if (SDL_GL_GetAttribute(SDL_GL_STENCIL_SIZE, &stencilbits) < 0)
+	{
+		gl_have_stencil = false;
+		if (vid_ignoreerrors.value == 0.0f)
+			Con_Printf("SDL error, please report: Couldn't get GL stencil attribute: %s\n", SDL_GetError());
+		SDL_ClearError();
+	}
+	else
+		gl_have_stencil = stencilbits > 0;
 
 	if (SDL_SetRelativeMouseMode(VID_GetFullscreen() || _windowed_mouse.value != 0.0f) < 0)
 		Sys_Error("Couldn't set mouse mode: %s", SDL_GetError());
