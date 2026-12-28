@@ -61,6 +61,7 @@ glpoly_t	*caustics_polys = NULL;
 glpoly_t	*detail_polys = NULL;
 glpoly_t	*outline_polys = NULL;
 
+float GL_WaterAlphaForSurface(msurface_t *fa);
 float GL_WaterAlphaForEntitySurface(entity_t *ent, msurface_t *s);
 void DrawWaterPoly(glpoly_t *p);
 byte *SV_FatPVS(vec3_t org, model_t *worldmodel);
@@ -2076,10 +2077,52 @@ void R_DrawTextureChains(model_t *model, entity_t *ent, texchain_t chain)
 
 /*
 =================
+R_IsTransparentLiquid
+
+Same rule as in R_DrawTextureChains_Water: teleports are always opaque
+=================
+*/
+static qboolean R_IsTransparentLiquid (msurface_t *s)
+{
+	float	alpha;
+
+	if (!(s->flags & SURF_DRAWTURB))
+		return false;
+
+	alpha = GL_WaterAlphaForSurface (s);
+	if (alpha <= 0 || alpha >= 1)
+		return false;
+
+	return strcmp(s->texinfo->texture->name, "*teleport") && strcmp(s->texinfo->texture->name, "*tele01");
+}
+
+/*
+=================
+R_HasTransparentLiquid
+
+Returns true if the brush model has liquid surfaces which are transparent because
+of the wateralpha settings, and not because of the entity's own transparency
+=================
+*/
+qboolean R_HasTransparentLiquid (entity_t *ent)
+{
+	int			i;
+	msurface_t	*s;
+
+	s = &ent->model->surfaces[ent->model->firstmodelsurface];
+	for (i = 0 ; i < ent->model->nummodelsurfaces ; i++, s++)
+		if (R_IsTransparentLiquid(s))
+			return true;
+
+	return false;
+}
+
+/*
+=================
 R_DrawBrushModel
 =================
 */
-void R_DrawBrushModel (entity_t *ent)
+void R_DrawBrushModel (entity_t *ent, brushparts_t parts)
 {
 	int			i, k;
 	float		dot, scalefactor = 1.0f;
@@ -2155,6 +2198,9 @@ void R_DrawBrushModel (entity_t *ent)
 		if (((psurf->flags & SURF_PLANEBACK) && (dot < -BACKFACE_EPSILON)) ||
 			(!(psurf->flags & SURF_PLANEBACK) && (dot > BACKFACE_EPSILON)))
 		{
+			if (parts != brush_all && R_IsTransparentLiquid(psurf) != (parts == brush_transliquid))
+				continue;
+
 			R_ChainSurface(psurf, chain_model);
 			R_RenderDynamicLightmaps(psurf, chain_model);
 		}

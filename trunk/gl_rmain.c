@@ -3569,7 +3569,17 @@ void R_DrawEntitiesOnList ()
 			break;
 
 		case mod_brush:
-			R_DrawBrushModel (currententity);
+			// liquids can be transparent without the entity itself being so,
+			// these have to be drawn and sorted along with the transparent entities
+			if (cl_numtransvisedicts < MAX_VISEDICTS && R_HasTransparentLiquid(currententity))
+			{
+				cl_transvisedicts[cl_numtransvisedicts++] = currententity;
+				R_DrawBrushModel (currententity, brush_opaque);
+			}
+			else
+			{
+				R_DrawBrushModel (currententity, brush_all);
+			}
 			break;
 
 		default:
@@ -3736,7 +3746,7 @@ void R_DrawTransEntitiesOnList()
 			break;
 
 		case mod_brush:
-			R_DrawBrushModel(currententity);
+			R_DrawBrushModel(currententity, ISTRANSPARENT(currententity) ? brush_all : brush_transliquid);
 			break;
 
 		default:
@@ -3820,7 +3830,7 @@ void R_DrawWallhackedOutlines()
 			break;
 
 		case mod_brush:
-			R_DrawBrushModel (currententity);
+			R_DrawBrushModel (currententity, brush_all);
 			break;
 
 		default:

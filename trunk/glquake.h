@@ -506,7 +506,15 @@ void GL_MakeAliasModelDisplayLists (model_t *m, aliashdr_t *hdr);
 // gl_rsurf.c
 void DrawGLPoly(glpoly_t *p);
 void EmitDetailPolys (void);
-void R_DrawBrushModel (entity_t *e);
+typedef enum
+{
+	brush_all,
+	brush_opaque,		// everything except the transparent liquids
+	brush_transliquid	// transparent liquids only
+} brushparts_t;
+
+void R_DrawBrushModel (entity_t *ent, brushparts_t parts);
+qboolean R_HasTransparentLiquid (entity_t *ent);
 void R_DrawWorld (void);
 void GL_BuildLightmaps (void);
 void GL_DeleteBModelVertexBuffer(void);
