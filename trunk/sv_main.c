@@ -1403,6 +1403,29 @@ void SV_SaveSpawnparms (void)
 
 /*
 ================
+SV_MapNeedsRMQProtocol
+
+Protocols 15 and 666 send coordinates as 16-bit 13.3 fixed point, which can only
+hold -4096..4095.875. Anything beyond that wraps around to the opposite side of
+the map on the client. If the world is larger than that, we need the 32-bit
+coordinates of protocol 999.
+================
+*/
+static qboolean SV_MapNeedsRMQProtocol (model_t *world)
+{
+	int	i;
+
+	for (i = 0 ; i < 3 ; i++)
+	{
+		if (world->mins[i] < -4096 || world->maxs[i] > 4096)
+			return true;
+	}
+
+	return false;
+}
+
+/*
+================
 SV_SpawnServer
 
 This is called at the start of each level
@@ -1463,17 +1486,6 @@ void SV_SpawnServer (char *server)
 
 	Q_strncpyz (sv.name, server, sizeof(sv.name));
 
-	sv.protocol = sv_protocol; // johnfitz 
-
-	if (sv.protocol == PROTOCOL_RMQ)
-	{
-		// set up the protocol flags used by this server
-		// (note - these could be cvar-ised so that server admins could choose the protocol features used by their servers)
-		sv.protocolflags = PRFL_INT32COORD | PRFL_SHORTANGLE;
-	}
-	else 
-		sv.protocolflags = 0;
-
 // load progs to get entity field count
 	PR_LoadProgs ();
 
@@ -1518,6 +1530,20 @@ void SV_SpawnServer (char *server)
 		return;
 	}
 	sv.models[1] = sv.worldmodel;
+
+	// choose the protocol now that the world bounds are known. this must happen before any
+	// entity is spawned, because the spawn functions already write coordinates into the
+	// signon buffer (static entities, ambient sounds)
+	sv.protocol = SV_MapNeedsRMQProtocol(sv.worldmodel) ? PROTOCOL_RMQ : sv_protocol;
+
+	if (sv.protocol == PROTOCOL_RMQ)
+	{
+		// set up the protocol flags used by this server
+		// (note - these could be cvar-ised so that server admins could choose the protocol features used by their servers)
+		sv.protocolflags = PRFL_INT32COORD | PRFL_SHORTANGLE;
+	}
+	else 
+		sv.protocolflags = 0;
 
 // clear world interaction links
 	SV_ClearWorld ();
