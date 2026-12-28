@@ -502,12 +502,11 @@ qboolean R_CullSphere (vec3_t centre, float radius)
 
 /*
 ===============
-R_CullModelForEntity -- johnfitz -- uses correct bounds based on rotation
+R_GetEntityBounds -- johnfitz -- uses correct bounds based on rotation
 ===============
 */
-qboolean R_CullModelForEntity(entity_t *e)
+void R_GetEntityBounds(entity_t *e, vec3_t mins, vec3_t maxs)
 {
-	vec3_t	mins, maxs;
 	vec_t	scalefactor, *minbounds, *maxbounds;
 
 	if (e->angles[0] || e->angles[2]) //pitch or roll
@@ -537,6 +536,18 @@ qboolean R_CullModelForEntity(entity_t *e)
 		VectorAdd(e->origin, minbounds, mins);
 		VectorAdd(e->origin, maxbounds, maxs);
 	}
+}
+
+/*
+===============
+R_CullModelForEntity
+===============
+*/
+qboolean R_CullModelForEntity(entity_t *e)
+{
+	vec3_t	mins, maxs;
+
+	R_GetEntityBounds(e, mins, maxs);
 
 	return R_CullBox(mins, maxs);
 }
@@ -3591,6 +3602,108 @@ void R_DrawEntitiesOnList ()
 	R_SetSpr32State (false);
 }
 
+typedef struct transsort_s
+{
+	entity_t	*ent;
+	vec3_t		mins, maxs;
+	float		dist;	// squared distance from the view origin to the nearest point of the bounds
+} transsort_t;
+
+static transsort_t	transsort[MAX_VISEDICTS];
+
+static int R_CompareTransEntities (const void *p1, const void *p2)
+{
+	const transsort_t	*a = (const transsort_t *)p1, *b = (const transsort_t *)p2;
+
+	if (a->dist != b->dist)
+		return (a->dist > b->dist) ? -1 : 1;
+
+	// keep the original order for equal distances
+	return (a->ent > b->ent) - (a->ent < b->ent);
+}
+
+/*
+=============
+R_CannotOcclude
+
+Returns true if an axial plane separates the two bounds with the viewer being
+on the side of b, meaning that no part of a can be in front of b
+=============
+*/
+static qboolean R_CannotOcclude (const transsort_t *a, const transsort_t *b)
+{
+	int	i;
+
+	for (i = 0 ; i < 3 ; i++)
+	{
+		// model bounds are expanded by one unit at loading, so take that back here,
+		// otherwise models touching each other would seem to be overlapping
+		if (a->mins[i] + 1 >= b->maxs[i] - 1 && r_refdef.vieworg[i] <= a->mins[i] + 1)
+			return true;
+		if (a->maxs[i] - 1 <= b->mins[i] + 1 && r_refdef.vieworg[i] >= a->maxs[i] - 1)
+			return true;
+	}
+
+	return false;
+}
+
+/*
+=============
+R_SortTransEntities
+
+Sorts the transparent entities from back to front. Distance alone is not enough
+for large brush models, so entities which are provably behind others go first.
+=============
+*/
+static void R_SortTransEntities (void)
+{
+	int			i, j, k, best, tries;
+	float		d;
+	transsort_t	*ts, temp;
+
+	if (cl_numtransvisedicts < 2)
+		return;
+
+	for (i = 0, ts = transsort ; i < cl_numtransvisedicts ; i++, ts++)
+	{
+		ts->ent = cl_transvisedicts[i];
+		R_GetEntityBounds (ts->ent, ts->mins, ts->maxs);
+		ts->dist = 0;
+		for (k = 0 ; k < 3 ; k++)
+		{
+			d = bound(ts->mins[k], r_refdef.vieworg[k], ts->maxs[k]) - r_refdef.vieworg[k];
+			ts->dist += d * d;
+		}
+	}
+
+	qsort (transsort, cl_numtransvisedicts, sizeof(transsort[0]), R_CompareTransEntities);
+
+	for (i = 0 ; i < cl_numtransvisedicts ; i++)
+	{
+		// find an entity which has none of the remaining ones behind it
+		// the number of tries is limited, because entities can overlap each other cyclically
+		best = i;
+		for (j = i + 1, tries = 0 ; j < cl_numtransvisedicts && tries < 16 ; j++)
+		{
+			if (j != best && R_CannotOcclude(&transsort[j], &transsort[best]) && !R_CannotOcclude(&transsort[best], &transsort[j]))
+			{
+				best = j;
+				j = i - 1;
+				tries++;
+			}
+		}
+
+		if (best != i)
+		{
+			temp = transsort[best];
+			memmove (&transsort[i+1], &transsort[i], (best - i) * sizeof(transsort[0]));
+			transsort[i] = temp;
+		}
+
+		cl_transvisedicts[i] = transsort[i].ent;
+	}
+}
+
 /*
 =============
 R_DrawTransEntitiesOnList
@@ -3602,6 +3715,8 @@ void R_DrawTransEntitiesOnList()
 
 	if (!r_drawentities.value)
 		return;
+
+	R_SortTransEntities ();
 
 	for (i = 0; i < cl_numtransvisedicts; i++)
 	{
