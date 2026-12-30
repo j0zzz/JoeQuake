@@ -167,6 +167,7 @@ typedef struct
 	int		texmode;
 	unsigned crc;
 	int		bpp;
+	float	averagecolor[3];	// only set if texmode has TEX_AVERAGECOLOR
 } gltexture_t;
 
 gltexture_t	gltextures[MAX_GLTEXTURES];
@@ -2053,6 +2054,50 @@ void GL_Upload8 (byte *data, int width, int height, int mode)
 
 /*
 ================
+GL_CalcAverageColor
+================
+*/
+static void GL_CalcAverageColor (byte *data, int size, int bpp, float *color)
+{
+	int		i, j;
+	byte	*pixel;
+	double	total[3] = {0, 0, 0};
+
+	for (i = 0 ; i < size ; i++)
+	{
+		pixel = (bpp == 1) ? (byte *)&d_8to24table[data[i]] : data + i * 4;
+		for (j = 0 ; j < 3 ; j++)
+			total[j] += pixel[j];
+	}
+
+	for (j = 0 ; j < 3 ; j++)
+		color[j] = size > 0 ? total[j] / (size * 255.0) : 0;
+}
+
+/*
+================
+GL_GetAverageColor
+
+Only valid for textures which were loaded with TEX_AVERAGECOLOR
+================
+*/
+void GL_GetAverageColor (int texnum, float *color)
+{
+	int		i;
+
+	VectorClear (color);
+	for (i = 0 ; i < numgltextures ; i++)
+	{
+		if (gltextures[i].texnum == texnum)
+		{
+			VectorCopy (gltextures[i].averagecolor, color);
+			return;
+		}
+	}
+}
+
+/*
+================
 GL_LoadTexture
 ================
 */
@@ -2105,6 +2150,8 @@ GL_LoadTexture_setup:
 	glt->texmode = mode;
 	glt->crc = crc;
 	glt->bpp = bpp;
+	if (mode & TEX_AVERAGECOLOR)
+		GL_CalcAverageColor (data, width * height, bpp, glt->averagecolor);
 	if (glt->pathname)
 	{
 		Z_Free (glt->pathname);

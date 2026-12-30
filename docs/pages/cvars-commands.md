@@ -549,6 +549,7 @@ Turns vertex lighting on alias models on/off, `0` by default.
 ##### `gl_waterfog`
 
 Adds fog inside (not just water, but) all kinds of liquids, `1` by default.  
+The color of the fog comes from the texture of the liquid the player is in, brightened to be well visible. Liquids with a nearly gray texture use a fixed color.  
 Possible values:  
 `0` - off  
 `2` - realistic  
