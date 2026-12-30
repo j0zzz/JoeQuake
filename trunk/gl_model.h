@@ -86,6 +86,7 @@ typedef struct texture_s
 	struct texture_s *alternate_anims;	// bmodels in frame 1 use these
 	unsigned	offsets[MIPLEVELS];		// four mip maps stored
 	int			isLumaTexture;
+	float		averagecolor[3];		// average color (0..1), only set for liquids
 } texture_t;
 
 #define	SURF_PLANEBACK		2

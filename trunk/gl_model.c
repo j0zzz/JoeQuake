@@ -490,7 +490,7 @@ Mod_LoadTextures
 */
 void Mod_LoadTextures (lump_t *l)
 {
-	int			i, j, pixels, num, max, altmax, texture_flag, nummiptex;
+	int			i, j, pixels, num, max, altmax, texture_flag, load_flag, nummiptex;
 	miptex_t	*mt, mt_dummy_q64;
 	miptex64_t	*mt64;
 	unsigned	mt_shift;
@@ -624,9 +624,12 @@ void Mod_LoadTextures (lump_t *l)
 			tx2 = r_notexture_mip;
 		}
 
-		if (!Mod_LoadBrushModelTexture(tx, texture_flag))
+		// joe: the average color of liquids is used by waterfog
+		load_flag = ISTURBTEX(tx->name) ? (texture_flag | TEX_AVERAGECOLOR) : texture_flag;
+
+		if (!Mod_LoadBrushModelTexture(tx, load_flag))
 		{
-			tx->gl_texturenum = GL_LoadTexture(va("%s:%s", bspname, tx2->name), tx2->width, tx2->height, data, texture_flag, 1);
+			tx->gl_texturenum = GL_LoadTexture(va("%s:%s", bspname, tx2->name), tx2->width, tx2->height, data, load_flag, 1);
 			if (!ISTURBTEX(tx->name) && Img_HasFullbrights(data, tx2->width * tx2->height))
 				tx->fb_texturenum = GL_LoadTexture(va("%s:@fb_%s", bspname, tx2->name), tx2->width, tx2->height, data, texture_flag | TEX_FULLBRIGHT, 1);
 		}
@@ -634,6 +637,9 @@ void Mod_LoadTextures (lump_t *l)
 		if (ISTURBTEX(tx->name))
 		{
 			static byte	dummy[512*512];
+
+			GL_GetAverageColor(tx->gl_texturenum, tx->averagecolor);
+
 			//now create the warpimage, using dummy data from the hunk to create the initial image
 			tx->warp_texturenum = GL_LoadTexture(va("%s:@warp_%s", bspname, tx2->name), gl_warpimagesize, gl_warpimagesize, dummy, texture_flag, 1);
 			tx->update_warp = true;

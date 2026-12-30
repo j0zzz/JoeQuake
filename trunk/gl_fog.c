@@ -243,9 +243,411 @@ qboolean Fog_IsWaterFog(void)
 	return gl_waterfog.value && r_viewleaf->contents != CONTENTS_EMPTY && r_viewleaf->contents != CONTENTS_SOLID;
 }
 
+//==============================================================================
+//
+//  WATERFOG COLOR
+//
+//  joe: The bsp doesn't tell which texture belongs to a liquid volume, so it's
+//  worked out at map load. Leafs touching a liquid surface take the texture of
+//  that surface, and then pass it on to the submerged leafs connected to them.
+//
+//==============================================================================
+
+#define MAX_FOG_WINDING		72
+#define FOG_WINDING_EPSILON	0.1
+
+typedef struct
+{
+	int		numpoints;
+	vec3_t	points[MAX_FOG_WINDING];
+} fogwinding_t;
+
+typedef struct
+{
+	texture_t	*texture;	// NULL if unknown
+	float		area;		// size of the biggest liquid surface touching the leaf
+} leafliquid_t;
+
+static leafliquid_t	*leaf_liquids;		// indexed by leaf number
+static int			num_leaf_liquids;
+static int			*leaf_queue;
+static int			leaf_queue_tail;
+
+/*
+=============
+Fog_LiquidContents
+
+returns the liquid type of a leaf, or CONTENTS_EMPTY if it's not a liquid
+=============
+*/
+static int Fog_LiquidContents (int contents)
+{
+	if (contents == CONTENTS_LAVA || contents == CONTENTS_SLIME)
+		return contents;
+	if (contents == CONTENTS_EMPTY || contents == CONTENTS_SOLID || contents == CONTENTS_SKY)
+		return CONTENTS_EMPTY;
+	return CONTENTS_WATER;	// includes currents
+}
+
+/*
+=============
+Fog_ClipWinding
+
+keeps the part of the winding which is on the given side of the plane.
+returns false if nothing remains
+=============
+*/
+static qboolean Fog_ClipWinding (fogwinding_t *in, mplane_t *plane, int side, fogwinding_t *out)
+{
+	int		i, j;
+	float	d1, d2, frac, *p1, *p2;
+	qboolean	inside = false;
+
+	out->numpoints = 0;
+	for (i = 0; i < in->numpoints; i++)
+	{
+		p1 = in->points[i];
+		p2 = in->points[(i + 1) % in->numpoints];
+		d1 = PlaneDiff(p1, plane);
+		d2 = PlaneDiff(p2, plane);
+		if (side)
+		{
+			d1 = -d1;
+			d2 = -d2;
+		}
+
+		if (d1 > FOG_WINDING_EPSILON)
+			inside = true;
+
+		if (out->numpoints > MAX_FOG_WINDING - 2)
+			return false;
+
+		if (d1 >= 0)
+		{
+			VectorCopy(p1, out->points[out->numpoints]);
+			out->numpoints++;
+		}
+		if ((d1 > 0 && d2 < 0) || (d1 < 0 && d2 > 0))
+		{
+			frac = d1 / (d1 - d2);
+			for (j = 0; j < 3; j++)
+				out->points[out->numpoints][j] = p1[j] + frac * (p2[j] - p1[j]);
+			out->numpoints++;
+		}
+	}
+
+	return inside && out->numpoints >= 3;
+}
+
+/*
+=============
+Fog_WindingArea
+=============
+*/
+static float Fog_WindingArea (fogwinding_t *w)
+{
+	int		i;
+	float	area = 0;
+	vec3_t	v1, v2, cross;
+
+	for (i = 2; i < w->numpoints; i++)
+	{
+		VectorSubtract(w->points[i - 1], w->points[0], v1);
+		VectorSubtract(w->points[i], w->points[0], v2);
+		CrossProduct(v1, v2, cross);
+		area += 0.5 * VectorLength(cross);
+	}
+
+	return area;
+}
+
+/*
+=============
+Fog_SpreadWinding
+
+finds all the leafs touching the winding, and gives them the texture if they
+contain the right liquid. If surface is true, then the winding is a liquid
+surface and the biggest one wins, otherwise only new leafs are changed.
+normal is the direction to look at from the winding, NULL means both
+=============
+*/
+static void Fog_SpreadWinding (mnode_t *node, fogwinding_t *w, float *normal, int contents, texture_t *texture, qboolean surface)
+{
+	int			i, leafnum;
+	float		d, mindist, maxdist, area;
+	fogwinding_t	clipped;
+	leafliquid_t	*liquid;
+
+	while (node->contents >= 0)
+	{
+		mindist = 999999;
+		maxdist = -999999;
+		for (i = 0; i < w->numpoints; i++)
+		{
+			d = PlaneDiff(w->points[i], node->plane);
+			mindist = min(mindist, d);
+			maxdist = max(maxdist, d);
+		}
+
+		if (mindist >= -FOG_WINDING_EPSILON && maxdist <= FOG_WINDING_EPSILON)
+		{
+			// the winding lies on the plane
+			if (normal)
+			{
+				node = node->children[DotProduct(normal, node->plane->normal) > 0 ? 0 : 1];
+			}
+			else
+			{
+				Fog_SpreadWinding (node->children[0], w, normal, contents, texture, surface);
+				node = node->children[1];
+			}
+		}
+		else if (mindist >= -FOG_WINDING_EPSILON)
+		{
+			node = node->children[0];
+		}
+		else if (maxdist <= FOG_WINDING_EPSILON)
+		{
+			node = node->children[1];
+		}
+		else
+		{
+			if (Fog_ClipWinding (w, node->plane, 0, &clipped))
+				Fog_SpreadWinding (node->children[0], &clipped, normal, contents, texture, surface);
+			if (!Fog_ClipWinding (w, node->plane, 1, &clipped))
+				return;
+			Fog_SpreadWinding (node->children[1], &clipped, normal, contents, texture, surface);
+			return;
+		}
+	}
+
+	leafnum = (mleaf_t *)node - cl.worldmodel->leafs;
+	if (leafnum >= num_leaf_liquids || Fog_LiquidContents (node->contents) != contents)
+		return;
+
+	liquid = &leaf_liquids[leafnum];
+	if (!liquid->texture)
+		leaf_queue[leaf_queue_tail++] = leafnum;
+	else if (!surface)
+		return;
+
+	area = surface ? Fog_WindingArea (w) : 0;
+	if (!liquid->texture || area > liquid->area)
+	{
+		liquid->texture = texture;
+		liquid->area = area;
+	}
+}
+
+/*
+=============
+Fog_SpreadLeaf
+
+passes the texture of a leaf on to its neighbours
+=============
+*/
+static void Fog_SpreadLeaf (int leafnum)
+{
+	int			i, side, cur;
+	float		dist, extent, size;
+	vec3_t		center, right, up, normal;
+	mleaf_t		*leaf = &cl.worldmodel->leafs[leafnum];
+	mnode_t		*node, *child, *node2, *child2;
+	fogwinding_t	windings[2];
+
+	size = 0;
+	for (i = 0; i < 3; i++)
+	{
+		center[i] = (leaf->minmaxs[i] + leaf->minmaxs[3 + i]) * 0.5;
+		size += leaf->minmaxs[3 + i] - leaf->minmaxs[i];
+	}
+	size += 16;
+
+	// all sides of the leaf lie on the plane of one of its parent nodes
+	for (child = (mnode_t *)leaf, node = leaf->parent; node; child = node, node = node->parent)
+	{
+		dist = PlaneDiff(center, node->plane);
+		extent = 2;		// leaf bounds are rounded
+		for (i = 0; i < 3; i++)
+			extent += fabs(node->plane->normal[i]) * (leaf->minmaxs[3 + i] - leaf->minmaxs[i]) * 0.5;
+		if (fabs(dist) > extent)
+			continue;
+
+		// make a big square on the plane, and cut it down to the side of the leaf
+		side = (node->children[0] == child) ? 0 : 1;
+		VectorCopy(node->plane->normal, normal);
+		VectorClear(up);
+		up[fabs(normal[2]) > 0.7 ? 0 : 2] = 1;
+		CrossProduct(normal, up, right);
+		VectorNormalize(right);
+		CrossProduct(right, normal, up);
+
+		cur = 0;
+		windings[cur].numpoints = 4;
+		for (i = 0; i < 3; i++)
+		{
+			float	c = center[i] - dist * normal[i];
+
+			windings[cur].points[0][i] = c - size * right[i] - size * up[i];
+			windings[cur].points[1][i] = c - size * right[i] + size * up[i];
+			windings[cur].points[2][i] = c + size * right[i] + size * up[i];
+			windings[cur].points[3][i] = c + size * right[i] - size * up[i];
+		}
+
+		for (child2 = (mnode_t *)leaf, node2 = leaf->parent; node2; child2 = node2, node2 = node2->parent)
+		{
+			if (node2 == node)
+				continue;
+			if (!Fog_ClipWinding (&windings[cur], node2->plane, node2->children[0] == child2 ? 0 : 1, &windings[!cur]))
+				break;
+			cur = !cur;
+		}
+		if (node2)
+			continue;	// not a side of the leaf
+
+		if (side == 0)
+			VectorNegate(normal, normal);	// look away from the leaf
+		Fog_SpreadWinding (node->children[!side], &windings[cur], normal, Fog_LiquidContents (leaf->contents), leaf_liquids[leafnum].texture, false);
+	}
+}
+
+/*
+=============
+Fog_FindLeafLiquids
+
+called at map load
+=============
+*/
+static void Fog_FindLeafLiquids (void)
+{
+	int			i, j, e, contents, head;
+	model_t		*model = cl.worldmodel;
+	msurface_t	*surf;
+	fogwinding_t	w;
+
+	free (leaf_liquids);
+	num_leaf_liquids = model->numleafs + 1;
+	leaf_liquids = Q_calloc (num_leaf_liquids, sizeof(*leaf_liquids));
+	leaf_queue = Q_malloc (num_leaf_liquids * sizeof(*leaf_queue));
+	leaf_queue_tail = 0;
+
+	surf = model->surfaces + model->firstmodelsurface;
+	for (i = 0; i < model->nummodelsurfaces; i++, surf++)
+	{
+		if (!(surf->flags & SURF_DRAWTURB) || surf->numedges > MAX_FOG_WINDING)
+			continue;
+
+		if (surf->flags & SURF_DRAWLAVA)
+			contents = CONTENTS_LAVA;
+		else if (surf->flags & SURF_DRAWSLIME)
+			contents = CONTENTS_SLIME;
+		else
+			contents = CONTENTS_WATER;
+
+		w.numpoints = surf->numedges;
+		for (j = 0; j < surf->numedges; j++)
+		{
+			e = model->surfedges[surf->firstedge + j];
+			VectorCopy(model->vertexes[e >= 0 ? model->edges[e].v[0] : model->edges[-e].v[1]].position, w.points[j]);
+		}
+		Fog_SpreadWinding (model->nodes, &w, NULL, contents, surf->texinfo->texture, true);
+	}
+
+	for (head = 0; head < leaf_queue_tail; head++)
+		Fog_SpreadLeaf (leaf_queue[head]);
+
+	free (leaf_queue);
+	leaf_queue = NULL;
+}
+
 static float lava[4] = { 1.0f, 0.314f, 0.0f, 0.5f };
 static float slime[4] = { 0.039f, 0.738f, 0.333f, 0.5f };
 static float water[4] = { 0.039f, 0.584f, 0.888f, 0.5f };
+
+#define WATERFOG_FADE_SPEED		6.0		// higher is faster
+
+static float waterfog_color[4];
+static qboolean was_waterfog = false;	// true if the previous frame had waterfog
+
+/*
+=============
+Fog_BoostLiquidColor
+
+The average color of a liquid texture is too dark and dull for a fog, so it's
+made more vivid, and as bright as the constant color (base) of the liquid type.
+Averages which are nearly gray have no usable hue, those fade over to base
+=============
+*/
+static void Fog_BoostLiquidColor (float *average, float *base, float *out)
+{
+	int		i;
+	float	high, low, saturation, blend, luminance, scale, color[3];
+
+	high = max(average[0], max(average[1], average[2]));
+	low = min(average[0], min(average[1], average[2]));
+	saturation = high > 0 ? (high - low) / high : 0;
+	blend = bound(0, (saturation - 0.1) / 0.2, 1);
+	if (blend == 0)
+	{
+		VectorCopy(base, out);
+		return;
+	}
+
+	// take out half of the gray component
+	for (i = 0; i < 3; i++)
+		color[i] = average[i] - low * 0.5;
+
+	luminance = 0.299 * color[0] + 0.587 * color[1] + 0.114 * color[2];
+	scale = (0.299 * base[0] + 0.587 * base[1] + 0.114 * base[2]) / luminance;
+	// don't get more glaring than base, and keep (almost) black liquids dark
+	scale = min(scale, max(base[0], max(base[1], base[2])) / (high - low * 0.5));
+	scale = min(scale, 16);
+
+	for (i = 0; i < 3; i++)
+		out[i] = base[i] + (color[i] * scale - base[i]) * blend;
+}
+
+/*
+=============
+Fog_UpdateWaterFogColor
+
+called once per frame. The color comes from the texture of the liquid the view
+is in, or from the constants above if the map has no surface for that liquid
+=============
+*/
+static void Fog_UpdateWaterFogColor (void)
+{
+	texture_t	*texture;
+	float		target[4], frac, *base;
+	int			i, leafnum;
+
+	if (!Fog_IsWaterFog())
+	{
+		was_waterfog = false;
+		return;
+	}
+
+	leafnum = r_viewleaf - cl.worldmodel->leafs;
+	texture = (leafnum < num_leaf_liquids) ? leaf_liquids[leafnum].texture : NULL;
+
+	if (r_viewleaf->contents == CONTENTS_LAVA)
+		base = lava;
+	else if (r_viewleaf->contents == CONTENTS_SLIME)
+		base = slime;
+	else
+		base = water;
+
+	memcpy(target, base, sizeof(target));
+	if (texture)
+		Fog_BoostLiquidColor (texture->averagecolor, base, target);
+
+	// use the color at once when submerging, but fade between two connected liquids
+	frac = was_waterfog ? 1.0 - exp(-WATERFOG_FADE_SPEED * host_frametime) : 1.0;
+	for (i = 0; i < 4; i++)
+		waterfog_color[i] += (target[i] - waterfog_color[i]) * frac;
+
+	was_waterfog = true;
+}
 
 /*
 =============
@@ -262,17 +664,7 @@ float *Fog_GetColor (void)
 
 	if (Fog_IsWaterFog())
 	{
-		switch (r_viewleaf->contents)
-		{
-		case CONTENTS_LAVA:
-			return lava;
-
-		case CONTENTS_SLIME:
-			return slime;
-
-		default:
-			return water;
-		}
+		return waterfog_color;
 	}
 	else
 	{
@@ -345,6 +737,8 @@ joe: moved waterfog handling code here. Fog in liquids, from FuhQuake
 */
 void Fog_SetupFrame (void)
 {
+	Fog_UpdateWaterFogColor ();
+
 	fog_data.useWaterFog = Fog_IsWaterFog() ? (int)gl_waterfog.value : 0;
 	fog_data.density = (Fog_IsWaterFog() && gl_waterfog.value == 2) ? 0.0002 + (0.0009 - 0.0002) * bound(0, gl_waterfog_density.value, 1) : Fog_GetDensity() / 64.0;
 	fog_data.start = 150.0f;
@@ -440,6 +834,8 @@ called whenever a map is loaded
 void Fog_NewMap (void)
 {
 	Fog_ParseWorldspawn (); //for global fog
+	Fog_FindLeafLiquids (); //for waterfog
+	was_waterfog = false;
 }
 
 void StringToFogData(char* s)

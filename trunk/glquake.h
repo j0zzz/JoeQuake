@@ -70,6 +70,7 @@ extern	byte	color_white[4], color_black[4];
 #define TEX_ALPHA			4
 #define TEX_LUMA			8
 #define TEX_FULLBRIGHT		16
+#define TEX_AVERAGECOLOR	32
 
 #define	MAX_GLTEXTURES	8192	//joe: was 2048
 
@@ -86,6 +87,7 @@ void GL_DisableTMU (GLenum target);
 void GL_Upload32 (unsigned *data, int width, int height, int mode);
 void GL_Upload8 (byte *data, int width, int height, int mode);
 int GL_LoadTexture (char *identifier, int width, int height, byte *data, int mode, int bytesperpixel);
+void GL_GetAverageColor (int texnum, float *color);
 byte *GL_LoadImagePixels (char* filename, int matchwidth, int matchheight, int mode);
 int GL_LoadTextureImage (char *filename, char *identifier, int matchwidth, int matchheight, int mode);
 mpic_t *GL_LoadPicImage (char *filename, char *id, int matchwidth, int matchheight, int mode);
