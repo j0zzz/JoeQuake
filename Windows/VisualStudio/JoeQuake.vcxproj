@@ -122,7 +122,6 @@
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup>
     <_ProjectFileVersion>10.0.21006.1</_ProjectFileVersion>
-    <VcpkgSharedIncludeDir>$(ProjectDir)..\..\vcpkg_installed\common\include</VcpkgSharedIncludeDir>
     <VcpkgInstalledDir Condition="'$(Configuration)|$(Platform)'=='GL Debug|x64' and '$(VcpkgInstalledDir)'==''">$(ProjectDir)..\..\vcpkg_installed\$(VcpkgTriplet)\</VcpkgInstalledDir>
     <VcpkgInstalledDir Condition="'$(Configuration)|$(Platform)'=='GL Release|x64' and '$(VcpkgInstalledDir)'==''">$(ProjectDir)..\..\vcpkg_installed\$(VcpkgTriplet)\</VcpkgInstalledDir>
     <VcpkgInstalledDir Condition="'$(Configuration)|$(Platform)'=='SDL Release|x64' and '$(VcpkgInstalledDir)'==''">$(ProjectDir)..\..\vcpkg_installed\$(VcpkgTriplet)\</VcpkgInstalledDir>
@@ -294,7 +293,7 @@ xcopy /Y "$(ProjectDir)..\codecs\lib\*.dll" "$(OutDir)"</Command>
       <IntrinsicFunctions>true</IntrinsicFunctions>
       <FavorSizeOrSpeed>Speed</FavorSizeOrSpeed>
       <OmitFramePointers>true</OmitFramePointers>
-      <AdditionalIncludeDirectories>$(VcpkgSharedIncludeDir);..\misc-x86\include;..\misc\include;..\dxsdk\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>..\codecs\include;..\dxsdk\Include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
       <PreprocessorDefinitions>WIN32;NDEBUG;_WINDOWS;GLQUAKE;_CRT_SECURE_NO_DEPRECATE;USEFAKEGL;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <StringPooling>true</StringPooling>
       <RuntimeLibrary>MultiThreadedDLL</RuntimeLibrary>
@@ -324,7 +323,7 @@ xcopy /Y "$(ProjectDir)..\codecs\lib\*.dll" "$(OutDir)"</Command>
       <Version>
       </Version>
       <SuppressStartupBanner>true</SuppressStartupBanner>
-      <AdditionalLibraryDirectories>..\misc-x86\lib;..\misc\lib;..\dxsdk\Lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+      <AdditionalLibraryDirectories>..\codecs\lib;..\dxsdk\Lib;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
       <IgnoreSpecificDefaultLibraries>LIBC.lib;%(IgnoreSpecificDefaultLibraries)</IgnoreSpecificDefaultLibraries>
       <ProgramDatabaseFile>.\release_d3d/joequake-d3d.pdb</ProgramDatabaseFile>
       <SubSystem>Windows</SubSystem>
@@ -332,9 +331,9 @@ xcopy /Y "$(ProjectDir)..\codecs\lib\*.dll" "$(OutDir)"</Command>
       <ImageHasSafeExceptionHandlers>false</ImageHasSafeExceptionHandlers>
     </Link>
     <PostBuildEvent>
-      <Command>copy /Y "$(ProjectDir)..\misc-x86\bin\jpeg62.dll" "$(OutDir)jpeg62.dll"
-copy /Y "$(ProjectDir)..\misc-x86\bin\libpng16.dll" "$(OutDir)libpng16.dll"
-copy /Y "$(ProjectDir)..\misc-x86\bin\libz.dll" "$(OutDir)libz.dll"</Command>
+      <Command>copy /Y "$(ProjectDir)..\codecs\lib\jpeg62.dll" "$(OutDir)jpeg62.dll"
+copy /Y "$(ProjectDir)..\codecs\lib\libpng16.dll" "$(OutDir)libpng16.dll"
+copy /Y "$(ProjectDir)..\codecs\lib\libz.dll" "$(OutDir)libz.dll"</Command>
     </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='GL Debug|Win32'">
