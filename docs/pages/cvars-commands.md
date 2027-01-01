@@ -691,7 +691,8 @@ Loads quake3 models (.md3) if value is `1`. By default, it's `0`.
 
 * mdl replacement files must go to `/progs` folder
 * bsp replacement files must go to `/maps` folder
-* ALL Quake 3 texture files must go to `/textures/q3models` folder
+* Quake 3 texture files are searched in the `/textures/q3models` folder first, then in `/textures`, and finally in the path given in the `.skin` file
+* fullbright layers of the textures must have either `_luma` or `_glow` postfix
 
 Read a complete description about Quake 3 models support [here](/md3-models).
 
