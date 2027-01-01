@@ -2896,6 +2896,24 @@ void Mod_LoadQ3Animation (void)
 
 /*
 =================
+Mod_LoadQ3ModelTextureFromPath
+
+Loads a texture and its luma layer, which has either _luma or _glow postfix
+=================
+*/
+static qboolean Mod_LoadQ3ModelTextureFromPath (char *loadpath, char *identifier, int flags, int *gl_texnum, int *fb_texnum)
+{
+	if (!(*gl_texnum = GL_LoadTextureImage(loadpath, identifier, 0, 0, flags)))
+		return false;
+
+	if (!(*fb_texnum = GL_LoadTextureImage(va("%s_luma", loadpath), va("@fb_%s", identifier), 0, 0, flags | TEX_LUMA)))
+		*fb_texnum = GL_LoadTextureImage (va("%s_glow", loadpath), va("@fb_%s", identifier), 0, 0, flags | TEX_LUMA);
+
+	return true;
+}
+
+/*
+=================
 Mod_LoadQ3ModelTexture
 =================
 */
@@ -2903,18 +2921,19 @@ void Mod_LoadQ3ModelTexture (char *identifier, int flags, int *gl_texnum, int *f
 {
 	char	loadpath[256];
 
-	Q_snprintfz (loadpath, sizeof(loadpath), "textures/q3models/%s", identifier);
-	*gl_texnum = GL_LoadTextureImage (loadpath, identifier, 0, 0, flags);
-	if (*gl_texnum)
-		*fb_texnum = GL_LoadTextureImage (va("%s_luma", loadpath), va("@fb_%s", identifier), 0, 0, flags | TEX_LUMA);
+	if (!identifier[0])
+		return;
 
-	if (!*gl_texnum)
-	{
-		Q_snprintfz (loadpath, sizeof(loadpath), "textures/%s", identifier);
-		*gl_texnum = GL_LoadTextureImage (loadpath, identifier, 0, 0, flags);
-		if (*gl_texnum)
-			*fb_texnum = GL_LoadTextureImage (va("%s_luma", loadpath), va("@fb_%s", identifier), 0, 0, flags | TEX_LUMA);
-	}
+	Q_snprintfz (loadpath, sizeof(loadpath), "textures/q3models/%s", identifier);
+	if (Mod_LoadQ3ModelTextureFromPath(loadpath, identifier, flags, gl_texnum, fb_texnum))
+		return;
+
+	Q_snprintfz (loadpath, sizeof(loadpath), "textures/%s", identifier);
+	if (Mod_LoadQ3ModelTextureFromPath(loadpath, identifier, flags, gl_texnum, fb_texnum))
+		return;
+
+	// finally try the path exactly as given in the skin file (or in the model itself)
+	Mod_LoadQ3ModelTextureFromPath (identifier, identifier, flags, gl_texnum, fb_texnum);
 }
 
 qboolean Mod_IsTransparentSurface (md3surface_t *surf)
@@ -3288,7 +3307,8 @@ void Mod_LoadQ3Model (model_t *mod, void *buffer)
 					if (strcmp(surf->name, surfname))
 						continue;
 
-					if (skinname[0])
+					// if a surface is listed more than once, the first one counts
+					if (skinname[0] && !memshader[j].name[0])
 						Q_strncpyz (memshader[j].name, skinname, sizeof(memshader[j].name));
 				}
 
