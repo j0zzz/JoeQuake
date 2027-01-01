@@ -79,6 +79,7 @@ static cvar_t	vid_desktopfullscreen = {"vid_desktopfullscreen", "0", CVAR_ARCHIV
 static cvar_t	vid_ignoreerrors = {"vid_ignoreerrors", "0", CVAR_ARCHIVE};
 cvar_t	vid_multisamples = {"vid_multisamples", "0", CVAR_ARCHIVE};
 static qboolean OnChange_windowed_mouse(struct cvar_s *var, char *value);
+static void VID_UpdateMouse (void);
 cvar_t	_windowed_mouse = {"_windowed_mouse", "1", 0, OnChange_windowed_mouse};
 int		vid_active_samples;
 
@@ -190,6 +191,8 @@ void GL_EndRendering (void)
 
 	SDL_GL_SwapWindow(draw_context);
 
+	VID_UpdateMouse ();
+
 	if (vid_ignoreerrors.value == 0.0f)
 	{
 		while ((glerr = glGetError()))
@@ -280,6 +283,38 @@ static int VID_GetCurrentRefreshRate (void)
 static qboolean VID_GetFullscreen (void)
 {
 	return (SDL_GetWindowFlags(draw_context) & SDL_WINDOW_FULLSCREEN) != 0;
+}
+
+/*
+=================
+VID_WantRelativeMouse
+
+With _windowed_mouse 1 the OS gets the mouse back while the console is down.
+The menu doesn't release it, since it has its own mouse cursor.
+=================
+*/
+static qboolean VID_WantRelativeMouse (float windowed_mouse)
+{
+	return VID_GetFullscreen() || (windowed_mouse != 0.0f && key_dest != key_console);
+}
+
+static void VID_SetRelativeMouse (qboolean relative)
+{
+	if (SDL_SetRelativeMouseMode(relative ? SDL_TRUE : SDL_FALSE) < 0)
+		Sys_Error("Couldn't set mouse mode: %s", SDL_GetError());
+}
+
+static void VID_UpdateMouse (void)
+{
+	qboolean	relative = VID_WantRelativeMouse(_windowed_mouse.value);
+
+	if (relative == (SDL_GetRelativeMouseMode() == SDL_TRUE))
+		return;
+
+	if (!relative)
+		Key_ReleaseMouseButtons ();
+	VID_SetRelativeMouse (relative);
+	IN_ClearStates ();
 }
 
 static void ClearAllStates (void)
@@ -495,8 +530,7 @@ static void SetMode (int width, int height, int refreshrate, qboolean fullscreen
 	else
 		gl_have_stencil = stencilbits > 0;
 
-	if (SDL_SetRelativeMouseMode(VID_GetFullscreen() || _windowed_mouse.value != 0.0f) < 0)
-		Sys_Error("Couldn't set mouse mode: %s", SDL_GetError());
+	VID_SetRelativeMouse (VID_WantRelativeMouse(_windowed_mouse.value));
 
 	CDAudio_Resume ();
 	BGM_Resume ();
@@ -697,8 +731,7 @@ static void VID_InitModelist (void)
 
 static qboolean OnChange_windowed_mouse (struct cvar_s *var, char *value)
 {
-	if (SDL_SetRelativeMouseMode(VID_GetFullscreen() || Q_atof (value) != 0.0f) < 0)
-		Sys_Error("Couldn't set mouse mode: %s", SDL_GetError());
+	VID_SetRelativeMouse (VID_WantRelativeMouse(Q_atof (value)));
 	return false;
 }
 

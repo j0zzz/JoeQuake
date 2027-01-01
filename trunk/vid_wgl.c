@@ -638,6 +638,19 @@ void GL_BeginRendering (int *x, int *y, int *width, int *height)
 
 /*
 =================
+VID_MouseReleased
+
+With _windowed_mouse 1 the OS gets the mouse back while the console is down.
+The menu doesn't release it, since it has its own mouse cursor.
+=================
+*/
+static qboolean VID_MouseReleased (void)
+{
+	return modestate == MS_WINDOWED && _windowed_mouse.value && key_dest == key_console;
+}
+
+/*
+=================
 GL_EndRendering
 =================
 */
@@ -684,7 +697,17 @@ void GL_EndRendering (void)
 		else
 		{
 			windowed_mouse = true;
-			if (!mouseactive && ActiveApp)
+			if (VID_MouseReleased())
+			{
+				if (mouseactive)
+				{
+					Key_ReleaseMouseButtons ();
+					IN_ClearStates ();
+					IN_DeactivateMouse ();
+					IN_ShowMouse ();
+				}
+			}
+			else if (!mouseactive && ActiveApp)
 			{
 				IN_ActivateMouse ();
 				IN_HideMouse ();
@@ -1131,7 +1154,8 @@ LONG WINAPI MainWndProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 	// Its delta is either positive or neg, and we generate the proper
 	// Event.
 	case WM_MOUSEWHEEL:
-		if (!rawinput)
+		// raw input is ignored while the mouse is released, but the console still needs the wheel
+		if (!rawinput || (!mouseactive && VID_MouseReleased()))
 		{
 			if ((short)HIWORD(wParam) > 0)
 			{

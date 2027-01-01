@@ -1180,6 +1180,23 @@ void Key_Event (int key, qboolean down)
 
 /*
 ===================
+Key_ReleaseMouseButtons
+
+Sends an up event for each mouse button being held, must be called when the
+mouse gets released from the game, since the real up event may never arrive
+===================
+*/
+void Key_ReleaseMouseButtons (void)
+{
+	int		i;
+
+	for (i=K_MOUSE1 ; i<=K_MOUSE8 ; i++)
+		if (keydown[i] || scr_pointer_state.buttons[i - K_MOUSE1 + 1])
+			Key_Event (i, false);
+}
+
+/*
+===================
 Key_ClearStates
 ===================
 */
