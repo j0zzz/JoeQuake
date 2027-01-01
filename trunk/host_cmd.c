@@ -1350,6 +1350,70 @@ void Host_Kick_f (void)
 
 /*
 ==================
+Host_GiveArmor
+
+type: 0 - green, 1 - yellow, 2 - red
+==================
+*/
+static void Host_GiveArmor (int type, int value)
+{
+	static	float	armortypes[3] = {0.3, 0.6, 0.8};
+	int		armorbits;
+	eval_t	*val;
+
+	if (value < 0)
+		value = 0;
+
+	sv_player->v.armortype = value ? armortypes[type] : 0;
+	sv_player->v.armorvalue = value;
+
+	// rogue keeps the armor bits in items2, the ones in items are weapons there
+	if (rogue)
+	{
+		armorbits = (RIT_ARMOR1 | RIT_ARMOR2 | RIT_ARMOR3) >> 23;
+		if ((val = GETEDICTFIELDVALUE(sv_player, eval_items2)))
+		{
+			val->_float = (int)val->_float & ~armorbits;
+			if (value)
+				val->_float = (int)val->_float | ((RIT_ARMOR1 >> 23) << type);
+		}
+	}
+	else
+	{
+		armorbits = IT_ARMOR1 | IT_ARMOR2 | IT_ARMOR3;
+		sv_player->v.items = (int)sv_player->v.items & ~armorbits;
+		if (value)
+			sv_player->v.items = (int)sv_player->v.items | (IT_ARMOR1 << type);
+	}
+}
+
+/*
+==================
+Host_GivePowerup
+
+Sets the same fields as the progs do when the item is picked up, so the
+powerup has its real effect, and runs out after 30 seconds
+==================
+*/
+static void Host_GivePowerup (int item, int ofs_time, int ofs_finished)
+{
+	eval_t	*time, *finished;
+
+	time = GETEDICTFIELDVALUE(sv_player, ofs_time);
+	finished = GETEDICTFIELDVALUE(sv_player, ofs_finished);
+	if (!time || !finished)
+	{
+		Con_Printf ("This powerup is not supported by the current mod\n");
+		return;
+	}
+
+	time->_float = 1;
+	finished->_float = sv.time + 30;
+	sv_player->v.items = (int)sv_player->v.items | item;
+}
+
+/*
+==================
 Host_Give_f
 ==================
 */
@@ -1502,6 +1566,32 @@ void Host_Give_f (void)
 					sv_player->v.ammo_cells = v;
 			}
 		}
+		break;
+
+	// armor: "a", "ar", "armor", "armour" - red, "ay" - yellow, "ag" - green
+	case 'a':
+		if (t[1] == 'g')
+			Host_GiveArmor (0, Cmd_Argc() > 2 ? v : 100);
+		else if (t[1] == 'y')
+			Host_GiveArmor (1, Cmd_Argc() > 2 ? v : 150);
+		else
+			Host_GiveArmor (2, Cmd_Argc() > 2 ? v : 200);
+		break;
+
+	case 'q':
+		Host_GivePowerup (IT_QUAD, eval_super_time, eval_super_damage_finished);
+		break;
+
+	case 'i':
+		Host_GivePowerup (IT_INVULNERABILITY, eval_invincible_time, eval_invincible_finished);
+		break;
+
+	case 'e':
+		Host_GivePowerup (IT_INVISIBILITY, eval_invisible_time, eval_invisible_finished);
+		break;
+
+	case 'b':
+		Host_GivePowerup (IT_SUIT, eval_rad_time, eval_radsuit_finished);
 		break;
     }
 }

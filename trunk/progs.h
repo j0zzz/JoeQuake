@@ -59,6 +59,8 @@ typedef struct edict_s
 extern	int	eval_gravity, eval_items2, eval_ammo_shells1, eval_ammo_nails1;
 extern	int	eval_ammo_lava_nails, eval_ammo_rockets1, eval_ammo_multi_rockets;
 extern	int	eval_ammo_cells1, eval_ammo_plasma;
+extern	int	eval_super_time, eval_super_damage_finished, eval_invincible_time, eval_invincible_finished;
+extern	int	eval_invisible_time, eval_invisible_finished, eval_rad_time, eval_radsuit_finished;
 
 // nehahra specific
 extern	int	eval_alpha, eval_scale, eval_fullbright, eval_idealpitch, eval_pitch_speed;

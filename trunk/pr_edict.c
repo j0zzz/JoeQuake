@@ -74,6 +74,8 @@ static	gefv_cache	gefvCache[GEFV_CACHESIZE] = {{NULL, ""}, {NULL, ""}};
 int	eval_gravity, eval_items2, eval_ammo_shells1, eval_ammo_nails1;
 int	eval_ammo_lava_nails, eval_ammo_rockets1, eval_ammo_multi_rockets;
 int	eval_ammo_cells1, eval_ammo_plasma;
+int	eval_super_time, eval_super_damage_finished, eval_invincible_time, eval_invincible_finished;
+int	eval_invisible_time, eval_invisible_finished, eval_rad_time, eval_radsuit_finished;
 
 // nehahra specific
 int	eval_alpha, eval_scale, eval_fullbright, eval_idealpitch, eval_pitch_speed;
@@ -101,6 +103,14 @@ void FindEdictFieldOffsets (void)
 	eval_ammo_multi_rockets = FindFieldOffset ("ammo_multi_rockets");
 	eval_ammo_cells1 = FindFieldOffset ("ammo_cells1");
 	eval_ammo_plasma = FindFieldOffset ("ammo_plasma");
+	eval_super_time = FindFieldOffset ("super_time");
+	eval_super_damage_finished = FindFieldOffset ("super_damage_finished");
+	eval_invincible_time = FindFieldOffset ("invincible_time");
+	eval_invincible_finished = FindFieldOffset ("invincible_finished");
+	eval_invisible_time = FindFieldOffset ("invisible_time");
+	eval_invisible_finished = FindFieldOffset ("invisible_finished");
+	eval_rad_time = FindFieldOffset ("rad_time");
+	eval_radsuit_finished = FindFieldOffset ("radsuit_finished");
 
 	eval_alpha = FindFieldOffset("alpha");
 	eval_scale = FindFieldOffset ("scale");
