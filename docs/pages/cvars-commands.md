@@ -1205,6 +1205,24 @@ you wish to play with an other mod, you can change it dinamically,
 without quitting the game.  
 Relative pathnames like `newdir/ctf` are not allowed.
 
+##### `give <item> [value]`
+
+Gives an item to the player, for practicing. It doesn't work in deathmatch.
+- `2` .. `8` - weapon by its number (in hipnotic also `6a`, `9` and `0`)
+- `s`, `n`, `r`, `c` - sets shells, nails, rockets or cells to `value` (in rogue also `l`, `m` and `p` for lava nails, multi rockets and plasma)
+- `h` - sets health to `value`
+- `a` - red armor (`ar`, `armor` and `armour` are the same)
+- `ay` - yellow armor
+- `ag` - green armor
+- `q` - quad damage
+- `i` - invulnerability (pentagram)
+- `e` - invisibility (ring of shadows, "eyes")
+- `b` - biosuit
+
+For armors `value` is the amount of armor. Without it you get the full armor (200 / 150 / 100), and `0` removes the armor.  
+Powerups last for 30 seconds, just like the ones picked up.  
+For example: `give ay 120` gives a yellow armor with the value of 120.
+
 ##### `dir <wildcard>`
 
 Lists all files matching wildcard. Works the same way like other shells' dir command.
