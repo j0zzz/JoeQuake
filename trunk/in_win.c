@@ -1221,7 +1221,11 @@ IN_ClearStates
 void IN_ClearStates (void)
 {
 	if (mouseactive)
+	{
 		mx_accum = my_accum = mouse_oldbuttonstate = 0;
+		mouse_x = mouse_y = 0;
+		mstate_di = 0;
+	}
 }
 
 /* 

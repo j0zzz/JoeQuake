@@ -205,5 +205,6 @@ void Key_WriteBindings (FILE *f);
 void Key_SetBinding (int keynum, char *binding);
 void Key_Unbind (int keynum);
 void Key_ClearStates (void);
+void Key_ReleaseMouseButtons (void);
 void Key_Extra (int *key);
 char *Key_KeynumToString (int keynum);

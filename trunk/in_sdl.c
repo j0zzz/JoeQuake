@@ -338,6 +338,12 @@ static inline int IN_SDL2_ScancodeToQuakeKey(SDL_Scancode scancode)
 	}
 }
 
+// true while the OS has the mouse, because the console is down in windowed mode
+static qboolean IN_MouseReleased (void)
+{
+	return _windowed_mouse.value && !SDL_GetRelativeMouseMode();
+}
+
 void Sys_SendKeyEvents (void)
 {
 	SDL_Event event;
@@ -370,6 +376,8 @@ void Sys_SendKeyEvents (void)
 							event.button.button);
 				break;
 			}
+			if (event.button.state == SDL_PRESSED && IN_MouseReleased())
+				break;
 			Key_Event(buttonremap[event.button.button - 1], event.button.state == SDL_PRESSED);
 			break;
 
@@ -387,6 +395,8 @@ void Sys_SendKeyEvents (void)
 			break;
 
 		case SDL_MOUSEMOTION:
+			if (IN_MouseReleased())
+				break;
 			mx += event.motion.xrel;
 			my += event.motion.yrel;
 			break;
