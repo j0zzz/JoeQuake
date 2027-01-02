@@ -1109,6 +1109,108 @@ qboolean CheckRealBSP(char* bspname, int bsplength)
 	return false;
 }
 
+/*
+=================
+IsPlayableMap
+
+Parses the entity lump of maps/<mapname>.bsp to tell real maps from brush
+models (ammo boxes, barrels, etc), which are stored as bsp files as well.
+Based on Mod_LoadMapDescription from Ironwail.
+=================
+*/
+static qboolean IsPlayableMap (char *mapname)
+{
+	static char	buf[16 * 1024];
+	char		path[MAX_QPATH], *data;
+	FILE		*f;
+	lump_t		entlump;
+	dheader_t	header;
+	int			filesize, len;
+	qboolean	worldspawn, is_classname;
+
+	// a longer name couldn't be loaded anyway
+	if (strlen(mapname) + strlen("maps/.bsp") >= sizeof(path))
+		return false;
+	Q_snprintfz (path, sizeof(path), "maps/%s.bsp", mapname);
+
+	filesize = COM_FOpenFile (path, &f);
+	if (!f)
+		return false;
+
+	if (filesize <= (int)sizeof(header) || fread(&header, sizeof(header), 1, f) != 1)
+	{
+		fclose (f);
+		return false;
+	}
+
+	switch (LittleLong(header.version))
+	{
+	case BSPVERSION:
+	case BSP2VERSION_2PSB:
+	case BSP2VERSION_BSP2:
+	case BSPVERSION_QUAKE64:
+		break;
+
+	default:
+		fclose (f);
+		return false;
+	}
+
+	entlump.fileofs = LittleLong (header.lumps[LUMP_ENTITIES].fileofs);
+	entlump.filelen = LittleLong (header.lumps[LUMP_ENTITIES].filelen);
+	if (entlump.filelen <= 0 || entlump.filelen >= filesize ||
+		entlump.fileofs < 0 || entlump.fileofs > filesize - entlump.filelen)
+	{
+		fclose (f);
+		return false;
+	}
+
+	// if the entity lump is large enough we assume the map is playable
+	if (entlump.filelen >= sizeof(buf))
+	{
+		fclose (f);
+		return true;
+	}
+
+	// seek relative to the current position, as the map can be inside a pak file
+	fseek (f, entlump.fileofs - (int)sizeof(header), SEEK_CUR);
+	len = fread (buf, 1, entlump.filelen, f);
+	fclose (f);
+	buf[len] = 0;
+
+	// look for an entity that only real maps have, the first one is always worldspawn
+	worldspawn = true;
+	data = buf;
+	while ((data = COM_Parse(data)) && com_token[0] == '{')
+	{
+		while (1)
+		{
+			// parse key
+			if (!(data = COM_Parse(data)))
+				return false;
+			if (com_token[0] == '}')
+				break;
+
+			is_classname = !worldspawn && !strcmp(com_token, "classname");
+
+			// parse value
+			if (!(data = COM_ParseEx(data, CPE_ALLOWTRUNC)))
+				return false;
+
+			if (is_classname &&
+				(!strncmp(com_token, "info_player_", 12) ||
+				 !strncmp(com_token, "ammo_", 5) ||
+				 !strncmp(com_token, "weapon_", 7) ||
+				 !strncmp(com_token, "monster_", 8) ||
+				 !strcmp(com_token, "trigger_changelevel")))
+				return true;
+		}
+		worldspawn = false;
+	}
+
+	return false;
+}
+
 #define SLASHJMP(x, y)	(x = !(x = strrchr(y, '/')) ? y : x + 1)
 
 /*
@@ -1127,9 +1229,14 @@ void ReadDir (char *path, char *the_arg)
 	glob_t		fd;
 	struct	stat	fileinfo;
 #endif
+	int		pathlen;
+	qboolean	mapsdir;
 
 	if (path[strlen(path)-1] == '/')
 		path[strlen(path)-1] = 0;
+
+	pathlen = strlen (path);
+	mapsdir = pathlen >= 5 && !Q_strcasecmp(path + pathlen - 5, "/maps");
 
 	if (!(RDFlags & RD_NOERASE))
 		EraseDirEntries ();
@@ -1209,6 +1316,9 @@ void ReadDir (char *path, char *the_arg)
 
 			if (CheckEntryName(filename))
 				continue;	// file already on list
+
+			if (mapsdir && (RDFlags & RD_STRIPEXT) && !Q_strcasecmp(ext, "bsp") && !IsPlayableMap(filename))
+				continue;
 		}
 #else
 		if (h == GLOB_NOMATCH || !fd.gl_pathc)
@@ -1240,6 +1350,9 @@ void ReadDir (char *path, char *the_arg)
 
 			fdtype = 0;
 			fdsize = fileinfo.st_size;
+			if (!Q_strcasecmp(ext, "bsp") && IsBSPTooSmall(fdsize))
+				continue;
+
 			if (Q_strcasecmp(ext, "dz") && RDFlags & (RD_STRIPEXT | RD_MENU_DEMOS))
 			{
 				COM_StripExtension (foundname, filename);
@@ -1257,6 +1370,9 @@ void ReadDir (char *path, char *the_arg)
 
 			if (CheckEntryName(filename))
 				continue;	// file already on list
+
+			if (mapsdir && (RDFlags & RD_STRIPEXT) && !Q_strcasecmp(ext, "bsp") && !IsPlayableMap(filename))
+				continue;
 		}
 #endif
 		AddNewEntry (filename, fdtype, fdsize, path);
@@ -1338,6 +1454,9 @@ void FindFilesInPak (char *the_arg)
 							Q_strncpyz (filename, p, sizeof(filename));
 
 						if (CheckEntryName(filename))
+							continue;
+
+						if (!Q_strcasecmp(ext, "bsp") && !IsPlayableMap(filename))
 							continue;
 
 						AddNewEntry(filename, 0, l, NULL);
