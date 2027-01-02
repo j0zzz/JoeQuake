@@ -449,6 +449,7 @@ extern qboolean demo_seek_info_available;
 void CL_InitDemo(void);
 void CL_ShutdownDemo (void);
 void CL_StopPlayback (void);
+qboolean CL_DemoUnpacking (void);
 int CL_GetMessage (void);
 void CL_Stop_f (void);
 void CL_Record_f (void);
