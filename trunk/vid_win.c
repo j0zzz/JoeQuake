@@ -142,7 +142,7 @@ static byte	backingbuf[48*24];
 void VID_MenuDraw (void);
 void VID_MenuKey (int key);
 
-LONG WINAPI MainWndProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+LRESULT WINAPI MainWndProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
 void AppActivate (BOOL fActive, BOOL minimize);
 
 /*
@@ -2598,7 +2598,7 @@ void MW_Hook_Message (long buttons);
 #define WM_MWHOOK (WM_USER + 1)
 
 /* main window procedure */
-LONG WINAPI MainWndProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
+LRESULT WINAPI MainWndProc (HWND hWnd, UINT uMsg, WPARAM wParam, LPARAM lParam)
 {
 	int		fActive, fMinimized, temp;
 	LONG		lRet = 0;

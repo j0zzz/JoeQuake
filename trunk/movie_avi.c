@@ -36,7 +36,7 @@ static void (CALLBACK *qAVIFileExit)(void);
 
 static MMRESULT (ACMAPI *qacmDriverOpen)(LPHACMDRIVER, HACMDRIVERID, DWORD);
 static MMRESULT (ACMAPI *qacmDriverDetails)(HACMDRIVERID, LPACMDRIVERDETAILS, DWORD);
-static MMRESULT (ACMAPI *qacmDriverEnum)(ACMDRIVERENUMCB, DWORD, DWORD);
+static MMRESULT (ACMAPI *qacmDriverEnum)(ACMDRIVERENUMCB, DWORD_PTR, DWORD);
 static MMRESULT (ACMAPI *qacmFormatTagDetails)(HACMDRIVER, LPACMFORMATTAGDETAILS, DWORD);
 static MMRESULT (ACMAPI *qacmStreamOpen)(LPHACMSTREAM, HACMDRIVER, LPWAVEFORMATEX, LPWAVEFORMATEX, LPWAVEFILTER, DWORD, DWORD, DWORD);
 static MMRESULT (ACMAPI *qacmStreamSize)(HACMSTREAM, DWORD, LPDWORD, DWORD);
@@ -161,7 +161,7 @@ PAVISTREAM Capture_VideoStream (void)
 	return m_codec_fourcc ? m_compressed_video_stream : m_uncompressed_video_stream;
 }
 
-BOOL CALLBACK acmDriverEnumCallback (HACMDRIVERID mp3_driver_id, DWORD dwInstance, DWORD fdwSupport)
+BOOL CALLBACK acmDriverEnumCallback (HACMDRIVERID mp3_driver_id, DWORD_PTR dwInstance, DWORD fdwSupport)
 {
 	if (fdwSupport & ACMDRIVERDETAILS_SUPPORTF_CODEC)
 	{

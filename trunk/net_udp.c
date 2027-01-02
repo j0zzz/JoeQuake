@@ -39,9 +39,9 @@ extern int close (int);
 
 extern cvar_t hostname;
 
-static int net_acceptsocket = -1;		// socket for fielding new connections
-static int net_controlsocket;
-static int net_broadcastsocket = 0;
+static net_socket_t net_acceptsocket = NET_INVALID_SOCKET;		// socket for fielding new connections
+static net_socket_t net_controlsocket;
+static net_socket_t net_broadcastsocket = NET_INVALID_SOCKET;
 static struct qsockaddr broadcastaddr;
 
 static unsigned long myAddr;
@@ -50,7 +50,7 @@ static unsigned long myAddr;
 
 //=============================================================================
 
-int UDP_Init (void)
+net_socket_t UDP_Init (void)
 {
 	struct hostent *local;
 	char	buff[MAXHOSTNAMELEN];
@@ -58,7 +58,7 @@ int UDP_Init (void)
 	char *colon;
 	
 	if (COM_CheckParm ("-noudp"))
-		return -1;
+		return NET_INVALID_SOCKET;
 
 	// determine my name & address
 	gethostname(buff, MAXHOSTNAMELEN);
@@ -72,7 +72,7 @@ int UDP_Init (void)
 		Cvar_Set (&hostname, buff);
 	}
 
-	if ((net_controlsocket = UDP_OpenSocket (0)) == -1)
+	if ((net_controlsocket = UDP_OpenSocket (0)) == NET_INVALID_SOCKET)
 		Sys_Error("UDP_Init: Unable to open control socket\n");
 
 	((struct sockaddr_in *)&broadcastaddr)->sin_family = AF_INET;
@@ -105,30 +105,30 @@ void UDP_Listen (qboolean state)
 	// enable listening
 	if (state)
 	{
-		if (net_acceptsocket != -1)
+		if (net_acceptsocket != NET_INVALID_SOCKET)
 			return;
-		if ((net_acceptsocket = UDP_OpenSocket (net_hostport)) == -1)
+		if ((net_acceptsocket = UDP_OpenSocket (net_hostport)) == NET_INVALID_SOCKET)
 			Sys_Error ("UDP_Listen: Unable to open accept socket\n");
 		return;
 	}
 
 	// disable listening
-	if (net_acceptsocket == -1)
+	if (net_acceptsocket == NET_INVALID_SOCKET)
 		return;
 	UDP_CloseSocket (net_acceptsocket);
-	net_acceptsocket = -1;
+	net_acceptsocket = NET_INVALID_SOCKET;
 }
 
 //=============================================================================
 
-int UDP_OpenSocket (int port)
+net_socket_t UDP_OpenSocket (int port)
 {
 	int newsocket;
 	struct sockaddr_in address;
 	qboolean _true = true;
 
 	if ((newsocket = socket (PF_INET, SOCK_DGRAM, IPPROTO_UDP)) == -1)
-		return -1;
+		return NET_INVALID_SOCKET;
 
 	if (ioctl (newsocket, FIONBIO, (char *)&_true) == -1)
 		goto ErrorReturn;
@@ -143,16 +143,16 @@ int UDP_OpenSocket (int port)
 
 ErrorReturn:
 	close (newsocket);
-	return -1;
+	return NET_INVALID_SOCKET;
 }
 
 //=============================================================================
 
-int UDP_CloseSocket (int socket)
+int UDP_CloseSocket (net_socket_t socket)
 {
 	if (socket == net_broadcastsocket)
-		net_broadcastsocket = 0;
-	return close (socket);
+		net_broadcastsocket = NET_INVALID_SOCKET;
+	return close ((int)socket);
 }
 
 
@@ -215,35 +215,35 @@ static int PartialIPAddress (char *in, struct qsockaddr *hostaddr)
 }
 //=============================================================================
 
-int UDP_Connect (int socket, struct qsockaddr *addr)
+int UDP_Connect (net_socket_t socket, struct qsockaddr *addr)
 {
 	return 0;
 }
 
 //=============================================================================
 
-int UDP_CheckNewConnections (void)
+net_socket_t UDP_CheckNewConnections (void)
 {
 	unsigned long	available;
 
-	if (net_acceptsocket == -1)
-		return -1;
+	if (net_acceptsocket == NET_INVALID_SOCKET)
+		return NET_INVALID_SOCKET;
 
-	if (ioctl (net_acceptsocket, FIONREAD, &available) == -1)
+	if (ioctl ((int)net_acceptsocket, FIONREAD, &available) == -1)
 		Sys_Error ("UDP: ioctlsocket (FIONREAD) failed\n");
 	if (available)
 		return net_acceptsocket;
-	return -1;
+	return NET_INVALID_SOCKET;
 }
 
 //=============================================================================
 
-int UDP_Read (int socket, byte *buf, int len, struct qsockaddr *addr)
+int UDP_Read (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr)
 {
 	int addrlen = sizeof (struct qsockaddr);
 	int ret;
 
-	ret = recvfrom (socket, buf, len, 0, (struct sockaddr *)addr, &addrlen);
+	ret = recvfrom ((int)socket, buf, len, 0, (struct sockaddr *)addr, &addrlen);
 	if (ret == -1 && (errno == EWOULDBLOCK || errno == ECONNREFUSED))
 		return 0;
 	return ret;
@@ -251,12 +251,12 @@ int UDP_Read (int socket, byte *buf, int len, struct qsockaddr *addr)
 
 //=============================================================================
 
-int UDP_MakeSocketBroadcastCapable (int socket)
+int UDP_MakeSocketBroadcastCapable (net_socket_t socket)
 {
 	int				i = 1;
 
 	// make this socket broadcast capable
-	if (setsockopt(socket, SOL_SOCKET, SO_BROADCAST, (char *)&i, sizeof(i)) < 0)
+	if (setsockopt((int)socket, SOL_SOCKET, SO_BROADCAST, (char *)&i, sizeof(i)) < 0)
 		return -1;
 	net_broadcastsocket = socket;
 
@@ -265,13 +265,13 @@ int UDP_MakeSocketBroadcastCapable (int socket)
 
 //=============================================================================
 
-int UDP_Broadcast (int socket, byte *buf, int len)
+int UDP_Broadcast (net_socket_t socket, byte *buf, int len)
 {
 	int ret;
 
 	if (socket != net_broadcastsocket)
 	{
-		if (net_broadcastsocket != 0)
+		if (net_broadcastsocket != NET_INVALID_SOCKET)
 			Sys_Error("Attempted to use multiple broadcasts sockets\n");
 		ret = UDP_MakeSocketBroadcastCapable (socket);
 		if (ret == -1)
@@ -286,11 +286,11 @@ int UDP_Broadcast (int socket, byte *buf, int len)
 
 //=============================================================================
 
-int UDP_Write (int socket, byte *buf, int len, struct qsockaddr *addr)
+int UDP_Write (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr)
 {
 	int ret;
 
-	ret = sendto (socket, buf, len, 0, (struct sockaddr *)addr, sizeof(struct qsockaddr));
+	ret = sendto ((int)socket, buf, len, 0, (struct sockaddr *)addr, sizeof(struct qsockaddr));
 	if (ret == -1 && errno == EWOULDBLOCK)
 		return 0;
 	return ret;
@@ -326,13 +326,13 @@ int UDP_StringToAddr (char *string, struct qsockaddr *addr)
 
 //=============================================================================
 
-int UDP_GetSocketAddr (int socket, struct qsockaddr *addr)
+int UDP_GetSocketAddr (net_socket_t socket, struct qsockaddr *addr)
 {
 	int addrlen = sizeof(struct qsockaddr);
 	unsigned int a;
 
 	memset (addr, 0, sizeof(struct qsockaddr));
-	getsockname(socket, (struct sockaddr *)addr, &addrlen);
+	getsockname((int)socket, (struct sockaddr *)addr, &addrlen);
 	a = ((struct sockaddr_in *)addr)->sin_addr.s_addr;
 	if (a == 0 || a == inet_addr("127.0.0.1"))
 		((struct sockaddr_in *)addr)->sin_addr.s_addr = myAddr;

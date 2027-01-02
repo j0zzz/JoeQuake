@@ -19,6 +19,8 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 */
 // sys.h -- non-portable functions
 
+#include <stddef.h>
+
 void Sys_GetLock (void);
 void Sys_ReleaseLock (void);
 
@@ -28,7 +30,7 @@ int Sys_FileTime (char *path);
 void Sys_mkdir (char *path);
 
 // memory protection
-void Sys_MakeCodeWriteable (unsigned long startaddr, unsigned long length);
+void Sys_MakeCodeWriteable (void *startaddr, size_t length);
 
 void Sys_Error (char *error, ...);
 // an error will cause the entire program to exit

@@ -24,11 +24,14 @@ Foundation, Inc., 59 Temple Place - Suite 330, Boston, MA  02111-1307, USA.
 #endif
 
 #include "quakedef.h"
+#include <stdint.h>
 #include "winquake.h"
 #include "resource.h"
 #include "conproc.h"
 #include <limits.h>
 #include <errno.h>
+#include <stdint.h>
+#include <stdlib.h>
 #include <direct.h>		// _mkdir
 #include <conio.h>		// _putch
 
@@ -159,12 +162,21 @@ SYSTEM IO
 Sys_MakeCodeWriteable
 ================
 */
-void Sys_MakeCodeWriteable (unsigned long startaddr, unsigned long length)
+void Sys_MakeCodeWriteable (void *startaddr, size_t length)
 {
 	DWORD  flOldProtect;
 
-	if (!VirtualProtect((LPVOID)startaddr, length, PAGE_READWRITE, &flOldProtect))
+	if (!VirtualProtect(startaddr, length, PAGE_READWRITE, &flOldProtect))
 		Sys_Error ("Protection change failed\n");
+}
+
+static HANDLE Sys_ParseHandle (const char *text)
+{
+#ifdef _WIN64
+	return (HANDLE)(uintptr_t)_strtoui64(text, NULL, 0);
+#else
+	return (HANDLE)(uintptr_t)Q_atoi((char *)text);
+#endif
 }
 
 /*
@@ -640,18 +652,21 @@ int WINAPI WinMain (HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLin
 		}
 	}
 
-// take the greater of all the available memory or half the total memory,
-// but at least 8 Mb and no more than 16 Mb, unless they explicitly request otherwise
-	parms.memsize = lpBuffer.dwAvailPhys;
+// take the greater of available memory or half of total memory, clamped to
+// the engine's supported range, unless explicitly overridden on the command line
+	uint64_t memsize = lpBuffer.dwAvailPhys;
+	uint64_t half_total_memory = lpBuffer.dwTotalPhys / 2;
 
-	if (parms.memsize < MINIMUM_WIN_MEMORY)
-		parms.memsize = MINIMUM_WIN_MEMORY;
+	if (memsize < half_total_memory)
+		memsize = half_total_memory;
 
-	if (parms.memsize < (lpBuffer.dwTotalPhys >> 1))
-		parms.memsize = lpBuffer.dwTotalPhys >> 1;
+	if (memsize < MINIMUM_WIN_MEMORY)
+		memsize = MINIMUM_WIN_MEMORY;
 
-	if (parms.memsize > MAXIMUM_WIN_MEMORY)
-		parms.memsize = MAXIMUM_WIN_MEMORY;
+	if (memsize > MAXIMUM_WIN_MEMORY)
+		memsize = MAXIMUM_WIN_MEMORY;
+
+	parms.memsize = (int)memsize;
 
 	if ((t = COM_CheckParm("-heapsize")) && t + 1 < com_argc)
 		parms.memsize = Q_atoi(com_argv[t+1]) * 1024;
@@ -676,19 +691,19 @@ int WINAPI WinMain (HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLin
 		if ((t = COM_CheckParm("-HFILE")) > 0)
 		{
 			if (t < com_argc)
-				hFile = (HANDLE)Q_atoi(com_argv[t+1]);
+				hFile = Sys_ParseHandle(com_argv[t+1]);
 		}
 			
 		if ((t = COM_CheckParm("-HPARENT")) > 0)
 		{
 			if (t < com_argc)
-				heventParent = (HANDLE)Q_atoi(com_argv[t+1]);
+				heventParent = Sys_ParseHandle(com_argv[t+1]);
 		}
 			
 		if ((t = COM_CheckParm("-HCHILD")) > 0)
 		{
 			if (t < com_argc)
-				heventChild = (HANDLE)Q_atoi(com_argv[t+1]);
+				heventChild = Sys_ParseHandle(com_argv[t+1]);
 		}
 
 		InitConProc (hFile, heventParent, heventChild);

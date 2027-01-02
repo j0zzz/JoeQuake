@@ -27,9 +27,9 @@ extern cvar_t net_getdomainname;
 
 #define MAXHOSTNAMELEN	256
 
-static	int	net_acceptsocket = -1;		// socket for fielding new connections
-static	int	net_controlsocket;
-static	int	net_broadcastsocket = 0;
+static	net_socket_t	net_acceptsocket = NET_INVALID_SOCKET;		// socket for fielding new connections
+static	net_socket_t	net_controlsocket;
+static	net_socket_t	net_broadcastsocket = NET_INVALID_SOCKET;
 static	struct qsockaddr broadcastaddr;
 
 static	unsigned long	myAddr;
@@ -59,7 +59,7 @@ WSADATA	winsockdata;
 
 static	double	blocktime;
 
-BOOL PASCAL FAR BlockingHook (void)
+INT_PTR CALLBACK BlockingHook (void)
 { 
 	MSG	msg;
 	BOOL	ret;
@@ -109,7 +109,7 @@ void WINS_GetLocalAddress (void)
 	sprintf (my_tcpip_address, "%d.%d.%d.%d", (addr >> 24) & 0xff, (addr >> 16) & 0xff, (addr >> 8) & 0xff, addr & 0xff);
 }
 
-int WINS_Init (void)
+net_socket_t WINS_Init (void)
 {
 	int	i, r;
 	char	*p, buff[MAXHOSTNAMELEN];
@@ -122,7 +122,7 @@ int WINS_Init (void)
 	{
 		Con_Printf ("Failed to load winsock.dll\n");
 		winsock_lib_initialized = false;
-		return -1;
+		return NET_INVALID_SOCKET;
 	}
 
 	winsock_lib_initialized = true;
@@ -146,11 +146,11 @@ int WINS_Init (void)
 	    !pgethostbyname || !pgethostbyaddr || !pgetsockname)
 	{
 		Con_Printf ("Couldn't GetProcAddress from winsock.dll\n");
-		return -1;
+		return NET_INVALID_SOCKET;
 	}
 
 	if (COM_CheckParm("-noudp"))
-		return -1;
+		return NET_INVALID_SOCKET;
 
 	if (winsock_initialized == 0)
 	{
@@ -159,7 +159,7 @@ int WINS_Init (void)
 		if ((r = pWSAStartup (MAKEWORD(1, 1), &winsockdata)))
 		{
 			Con_Printf ("Winsock initialization failed.\n");
-			return -1;
+			return NET_INVALID_SOCKET;
 		}
 	}
 	winsock_initialized++;
@@ -171,7 +171,7 @@ int WINS_Init (void)
 		if (--winsock_initialized == 0)
 			pWSACleanup ();
 
-		return -1;
+		return NET_INVALID_SOCKET;
 	}
 
 	// if the quake hostname isn't set, set it to the machine name
@@ -213,12 +213,12 @@ int WINS_Init (void)
 		strcpy (my_tcpip_address, "INADDR_ANY");
 	}
 
-	if ((net_controlsocket = WINS_OpenSocket(0)) == -1)
+	if ((net_controlsocket = WINS_OpenSocket(0)) == NET_INVALID_SOCKET)
 	{
 //joe		Con_Printf ("WINS_Init: Unable to open control socket\n");
 		if (--winsock_initialized == 0)
 			pWSACleanup ();
-		return -1;
+		return NET_INVALID_SOCKET;
 	}
 
 	((struct sockaddr_in *)&broadcastaddr)->sin_family = AF_INET;
@@ -248,31 +248,31 @@ void WINS_Listen (qboolean state)
 	// enable listening
 	if (state)
 	{
-		if (net_acceptsocket != -1)
+		if (net_acceptsocket != NET_INVALID_SOCKET)
 			return;
 		WINS_GetLocalAddress ();
-		if ((net_acceptsocket = WINS_OpenSocket (net_hostport)) == -1)
+		if ((net_acceptsocket = WINS_OpenSocket (net_hostport)) == NET_INVALID_SOCKET)
 			Sys_Error ("WINS_Listen: Unable to open accept socket\n");
 		return;
 	}
 
 	// disable listening
-	if (net_acceptsocket == -1)
+	if (net_acceptsocket == NET_INVALID_SOCKET)
 		return;
 	WINS_CloseSocket (net_acceptsocket);
-	net_acceptsocket = -1;
+	net_acceptsocket = NET_INVALID_SOCKET;
 }
 
 //=============================================================================
 
-int WINS_OpenSocket (int port)
+net_socket_t WINS_OpenSocket (int port)
 {
-	int	newsocket;
+	SOCKET	newsocket;
 	struct sockaddr_in address;
 	u_long	_true = 1;
 
-	if ((newsocket = psocket (PF_INET, SOCK_DGRAM, IPPROTO_UDP)) == -1)
-		return -1;
+	if ((newsocket = psocket (PF_INET, SOCK_DGRAM, IPPROTO_UDP)) == INVALID_SOCKET)
+		return NET_INVALID_SOCKET;
 
 	if (pioctlsocket (newsocket, FIONBIO, &_true) == -1)
 		goto ErrorReturn;
@@ -287,17 +287,17 @@ int WINS_OpenSocket (int port)
 
 ErrorReturn:
 	pclosesocket (newsocket);
-	return -1;
+	return NET_INVALID_SOCKET;
 }
 
 //=============================================================================
 
-int WINS_CloseSocket (int socket)
+int WINS_CloseSocket (net_socket_t socket)
 {
 	if (socket == net_broadcastsocket)
-		net_broadcastsocket = 0;
+		net_broadcastsocket = NET_INVALID_SOCKET;
 
-	return pclosesocket (socket);
+	return pclosesocket ((SOCKET)socket);
 }
 
 
@@ -354,34 +354,34 @@ static int PartialIPAddress (char *in, struct qsockaddr *hostaddr)
 }
 //=============================================================================
 
-int WINS_Connect (int socket, struct qsockaddr *addr)
+int WINS_Connect (net_socket_t socket, struct qsockaddr *addr)
 {
 	return 0;
 }
 
 //=============================================================================
 
-int WINS_CheckNewConnections (void)
+net_socket_t WINS_CheckNewConnections (void)
 {
 	char	buf[4096];
 
-	if (net_acceptsocket == -1)
-		return -1;
+	if (net_acceptsocket == NET_INVALID_SOCKET)
+		return NET_INVALID_SOCKET;
 
-	if (precvfrom (net_acceptsocket, buf, sizeof(buf), MSG_PEEK, NULL, NULL) > 0)
+	if (precvfrom ((SOCKET)net_acceptsocket, buf, sizeof(buf), MSG_PEEK, NULL, NULL) > 0)
 		return net_acceptsocket;
 
-	return -1;
+	return NET_INVALID_SOCKET;
 }
 
 //=============================================================================
 
-int WINS_Read (int socket, byte *buf, int len, struct qsockaddr *addr)
+int WINS_Read (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr)
 {
 	int	addrlen = sizeof (struct qsockaddr);
 	int	ret;
 
-	ret = precvfrom (socket, buf, len, 0, (struct sockaddr *)addr, &addrlen);
+	ret = precvfrom ((SOCKET)socket, buf, len, 0, (struct sockaddr *)addr, &addrlen);
 	if (ret == -1)
 	{
 		int	error = pWSAGetLastError ();
@@ -396,12 +396,12 @@ int WINS_Read (int socket, byte *buf, int len, struct qsockaddr *addr)
 
 //=============================================================================
 
-int WINS_MakeSocketBroadcastCapable (int socket)
+int WINS_MakeSocketBroadcastCapable (net_socket_t socket)
 {
 	int	i = 1;
 
 	// make this socket broadcast capable
-	if (psetsockopt(socket, SOL_SOCKET, SO_BROADCAST, (char *)&i, sizeof(i)) < 0)
+	if (psetsockopt((SOCKET)socket, SOL_SOCKET, SO_BROADCAST, (char *)&i, sizeof(i)) < 0)
 		return -1;
 	net_broadcastsocket = socket;
 
@@ -410,13 +410,13 @@ int WINS_MakeSocketBroadcastCapable (int socket)
 
 //=============================================================================
 
-int WINS_Broadcast (int socket, byte *buf, int len)
+int WINS_Broadcast (net_socket_t socket, byte *buf, int len)
 {
 	int	ret;
 
 	if (socket != net_broadcastsocket)
 	{
-		if (net_broadcastsocket != 0)
+		if (net_broadcastsocket != NET_INVALID_SOCKET)
 			Host_Error ("Attempted to use multiple broadcasts sockets");
 		WINS_GetLocalAddress ();
 		ret = WINS_MakeSocketBroadcastCapable (socket);
@@ -432,11 +432,11 @@ int WINS_Broadcast (int socket, byte *buf, int len)
 
 //=============================================================================
 
-int WINS_Write (int socket, byte *buf, int len, struct qsockaddr *addr)
+int WINS_Write (net_socket_t socket, byte *buf, int len, struct qsockaddr *addr)
 {
 	int	ret;
 
-	ret = psendto (socket, buf, len, 0, (struct sockaddr *)addr, sizeof(struct qsockaddr));
+	ret = psendto ((SOCKET)socket, buf, len, 0, (struct sockaddr *)addr, sizeof(struct qsockaddr));
 	if (ret == -1)
 		if (pWSAGetLastError() == WSAEWOULDBLOCK)
 			return 0;
@@ -475,13 +475,13 @@ int WINS_StringToAddr (char *string, struct qsockaddr *addr)
 
 //=============================================================================
 
-int WINS_GetSocketAddr (int socket, struct qsockaddr *addr)
+int WINS_GetSocketAddr (net_socket_t socket, struct qsockaddr *addr)
 {
 	int		addrlen = sizeof(struct qsockaddr);
 	unsigned int	a;
 
 	memset (addr, 0, sizeof(struct qsockaddr));
-	pgetsockname (socket, (struct sockaddr *)addr, &addrlen);
+	pgetsockname ((SOCKET)socket, (struct sockaddr *)addr, &addrlen);
 	a = ((struct sockaddr_in *)addr)->sin_addr.s_addr;
 	if (a == 0 || a == inet_addr("127.0.0.1"))
 		((struct sockaddr_in *)addr)->sin_addr.s_addr = myAddr;

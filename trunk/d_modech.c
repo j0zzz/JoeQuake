@@ -41,7 +41,7 @@ void D_Patch (void)
 
 	if (!protectset8)
 	{
-		Sys_MakeCodeWriteable ((int)D_PolysetAff8Start, (int)D_PolysetAff8End - (int)D_PolysetAff8Start);
+		Sys_MakeCodeWriteable (D_PolysetAff8Start, (size_t)((byte *)D_PolysetAff8End - (byte *)D_PolysetAff8Start));
 		protectset8 = true;
 	}
 #endif	// id386

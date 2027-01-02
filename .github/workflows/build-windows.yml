@@ -6,8 +6,19 @@ on:
 
 jobs:
   build:
-    name: Build Windows
+    name: Build Windows ${{ matrix.arch }}
     runs-on: windows-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x86
+            platform: Win32
+            outdir: Windows/VisualStudio
+          - arch: x64
+            platform: x64
+            outdir: Windows/VisualStudio/x64
 
     steps:
       - name: Checkout source
@@ -22,7 +33,7 @@ jobs:
         run: |
           msbuild JoeQuake.vcxproj `
             /p:Configuration="GL Release" `
-            /p:Platform=Win32 `
+            /p:Platform=${{ matrix.platform }} `
             /m `
             /v:minimal
 
@@ -32,31 +43,31 @@ jobs:
         run: |
           msbuild JoeQuake.vcxproj `
             /p:Configuration="SDL Release" `
-            /p:Platform=Win32 `
+            /p:Platform=${{ matrix.platform }} `
             /m `
             /v:minimal
             
       - name: Upload GL binary
         uses: actions/upload-artifact@v7
         with:
-          name: JoeQuake-GL-Windows
-          path: Windows/VisualStudio/release_gl/joequake-gl.exe
+          name: JoeQuake-GL-Windows-${{ matrix.arch }}
+          path: ${{ matrix.outdir }}/release_gl/joequake-gl.exe
 
       - name: Upload SDL binary
         uses: actions/upload-artifact@v7
         with:
-          name: JoeQuake-SDL-Windows
-          path: Windows/VisualStudio/release_sdl/joequake-gl-sdl.exe
+          name: JoeQuake-SDL-Windows-${{ matrix.arch }}
+          path: ${{ matrix.outdir }}/release_sdl/joequake-gl-sdl.exe
 
       # Only the master branch gets published as the public development build.
       - name: Package development build
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'
-        working-directory: Windows/VisualStudio
+        working-directory: ${{ matrix.outdir }}
         shell: pwsh
         run: |
           Compress-Archive `
             -Path release_gl/joequake-gl.exe, release_sdl/joequake-gl-sdl.exe `
-            -DestinationPath JoeQuake-Windows-Dev.zip `
+            -DestinationPath JoeQuake-Windows-${{ matrix.arch }}-Dev.zip `
             -Force
 
       - name: Publish latest development build
@@ -71,4 +82,4 @@ jobs:
             Automatically generated development build from the latest commit on master.
 
             This build is not an official release and may contain unfinished or experimental changes.
-          files: Windows/VisualStudio/JoeQuake-Windows-Dev.zip
+          files: ${{ matrix.outdir }}/JoeQuake-Windows-${{ matrix.arch }}-Dev.zip

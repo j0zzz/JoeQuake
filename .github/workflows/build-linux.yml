@@ -6,28 +6,50 @@ on:
 
 jobs:
   build:
-    name: Build an Ubuntu Linux binary
+    name: Build an Ubuntu Linux ${{ matrix.arch }} binary
     runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            packages: libz-dev libsdl2-dev libjpeg-dev libgl1-mesa-dev libpng-dev libcurl4-openssl-dev libmad0-dev libvorbis-dev
+            cmake_args: ""
+          # SSE math gives the same floating point results as the x64 build
+          - arch: x86
+            packages: gcc-multilib libz-dev:i386 libsdl2-dev:i386 libjpeg-dev:i386 libgl1-mesa-dev:i386 libpng-dev:i386 libcurl4-openssl-dev:i386 libmad0-dev:i386 libvorbis-dev:i386
+            cmake_args: -DCMAKE_C_FLAGS="-m32 -msse2 -mfpmath=sse" -DSDL2_DIR=/usr/lib/i386-linux-gnu/cmake/SDL2
 
     steps:
       - name: Checkout source
         uses: actions/checkout@v6
 
+      - name: Enable 32-bit packages
+        if: matrix.arch == 'x86'
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+
       - uses: ConorMacBride/install-package@v1
         with:
-          apt: cmake build-essential libz-dev libsdl2-dev libjpeg-dev libgl1-mesa-dev libpng-dev libcurl4-openssl-dev libmad0-dev libvorbis-dev
+          apt: cmake build-essential zip ${{ matrix.packages }}
 
       - name: Build release
         run: |
           mkdir build
           cd build
-          cmake ..
+          cmake .. ${{ matrix.cmake_args }}
           make
+
+      - name: Package binary
+        working-directory: build/trunk
+        run: zip JoeQuake-Linux-${{ matrix.arch }}-Dev.zip joequake-gl
 
       - name: Upload GL binary
         uses: actions/upload-artifact@v7
         with:
-          name: joequake-gl
+          name: JoeQuake-GL-Linux-${{ matrix.arch }}
           path: build/trunk/joequake-gl
 
       - name: Publish latest development build
@@ -42,4 +64,4 @@ jobs:
             Automatically generated development build from the latest commit on master.
 
             This build is not an official release and may contain unfinished or experimental changes.
-          files: build/trunk/joequake-gl
+          files: build/trunk/JoeQuake-Linux-${{ matrix.arch }}-Dev.zip

@@ -17,6 +17,7 @@ build
 trunk/_shelve_*
 Windows/VisualStudio/debug_*
 Windows/VisualStudio/release_*
+Windows/VisualStudio/x64/
 Windows/VisualStudio/JoeQuake.sdf
 Windows/VisualStudio/joequake.aps
 Windows/SDL2/*.txt
