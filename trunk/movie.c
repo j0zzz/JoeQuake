@@ -499,6 +499,9 @@ void Movie_CaptureDemo_f (void)
 	}
 #endif
 
+	if (CL_DemoUnpacking())
+		return;
+
 	Con_Printf ("Capturing %s.dem\n", Cmd_Argv (1));
 
 	CL_PlayDemo_f ();

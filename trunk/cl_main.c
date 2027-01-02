@@ -308,6 +308,9 @@ void CL_Disconnect (void)
 
 void CL_Disconnect_f (void)
 {
+	if (CL_DemoUnpacking())
+		return;
+
 	CL_Disconnect ();
 	BGM_Stop ();
 	if (sv.active)

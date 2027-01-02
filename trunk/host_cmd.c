@@ -314,6 +314,9 @@ void Host_Map_f (void)
 	}
 #endif
 
+	if (CL_DemoUnpacking())
+		return;
+
 	cls.demonum = -1;		// stop demo loop in case this fails
 
 	CL_Disconnect ();
@@ -439,6 +442,9 @@ void Host_Connect_f (void)
 {
 	char	name[MAX_QPATH];
 	
+	if (CL_DemoUnpacking())
+		return;
+
 	cls.demonum = -1;		// stop demo loop in case this fails
 	if (cls.demoplayback)
 	{
@@ -613,6 +619,9 @@ void Host_Loadgame_f (void)
 		Con_Printf ("load <savename> : load a game\n");
 		return;
 	}
+
+	if (CL_DemoUnpacking())
+		return;
 
 	cls.demonum = -1;		// stop demo loop in case this fails
 
@@ -1771,6 +1780,9 @@ void Host_Demos_f (void)
 	if (cls.state == ca_dedicated)
 		return;
 
+	if (CL_DemoUnpacking())
+		return;
+
 	if (cls.demonum == -1)
 		cls.demonum = 1;
 
@@ -1788,6 +1800,9 @@ Return to looping demos
 void Host_Stopdemo_f (void)
 {
 	if (cls.state == ca_dedicated || !cls.demoplayback)
+		return;
+
+	if (CL_DemoUnpacking())
 		return;
 
 	CL_StopPlayback ();

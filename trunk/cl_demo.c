@@ -42,6 +42,7 @@ static qboolean seek_backwards, seek_was_backwards, seek_frame;
 static dzip_context_t dzCtx;
 static qboolean	dz_playback = false;
 qboolean	dz_unpacking = false;
+static FILE	*dz_demofile = NULL;	// opened by dzCtx once the extraction is done
 static	void CheckDZipCompletion ();
 static	void StopDZPlayback ();
 
@@ -96,6 +97,24 @@ qboolean CL_DemoUIOpen(void)
 
 /*
 ==============
+CL_DemoUnpacking
+
+Commands that would disconnect have to be refused while a .dz demo is being
+unpacked, as they would interrupt the playback that is about to start
+==============
+*/
+qboolean CL_DemoUnpacking (void)
+{
+	if (!dz_unpacking)
+		return false;
+
+	Con_Printf ("Cannot use %s while a demo is being unpacked\n", Cmd_Argv(0));
+	return true;
+}
+
+
+/*
+==============
 CL_StopPlayback
 
 Called when a demo file runs out, or the user starts a game
@@ -111,12 +130,16 @@ void CL_StopPlayback (void)
 		demo_info = NULL;
 	}
 
-	fclose (cls.demofile);
+	// there is no open demo file yet if the demo is still being unpacked
+	if (cls.demofile)
+		fclose (cls.demofile);
 	cls.demoplayback = false;
 	cls.demofile = NULL;
 	cls.state = ca_disconnected;
 
-	if (dz_playback)
+	if (dz_unpacking)
+		dz_unpacking = dz_playback = false;	// CheckDZipCompletion will clean up when DZip finishes
+	else if (dz_playback)
 		StopDZPlayback ();
 
 	if (cls.timedemo)
@@ -634,7 +657,9 @@ static void CheckDZipCompletion (void)
 		case DZIP_EXTRACT_IN_PROGRESS:
 			return;
 		case DZIP_EXTRACT_FAIL:
-			dz_unpacking = dz_playback = cls.demoplayback = false;
+			// leave the current playback alone if the unpacking was abandoned
+			if (dz_unpacking)
+				dz_unpacking = cls.demoplayback = false;
 			StopDZPlayback ();
 			return;
 		case DZIP_EXTRACT_SUCCESS:
@@ -646,11 +671,17 @@ static void CheckDZipCompletion (void)
 
 	if (!dz_unpacking || !cls.demoplayback)
 	{
+		// the unpacking was abandoned, nobody needs the demo anymore
+		fclose (dz_demofile);
+		dz_demofile = NULL;
+		dz_unpacking = false;
 		StopDZPlayback ();
 		return;
 	}
 
 	dz_unpacking = false;
+	cls.demofile = dz_demofile;
+	dz_demofile = NULL;
 
 	// start playback
 	StartPlayingOpenedDemo ();
@@ -671,7 +702,10 @@ static void PlayDZDemo (void)
 
 	name = Cmd_Argv(1);
 
-	dzip_status = DZip_StartExtract(&dzCtx, name, &cls.demofile);
+	// collect the result of an abandoned unpacking, if there was any
+	CheckDZipCompletion ();
+
+	dzip_status = DZip_StartExtract(&dzCtx, name, &dz_demofile);
 
 	switch (dzip_status) {
 		case DZIP_ALREADY_EXTRACTING:
@@ -682,6 +716,8 @@ static void PlayDZDemo (void)
 			break;
 		case DZIP_EXTRACT_SUCCESS:
 			Con_Printf ("Already extracted, playing demo\n");
+			cls.demofile = dz_demofile;
+			dz_demofile = NULL;
 			StartPlayingOpenedDemo ();
 			break;
 		case DZIP_EXTRACT_FAIL:
@@ -730,6 +766,9 @@ void CL_PlayDemo_f (void)
 		Con_Printf ("playdemo <demoname> : plays a demo\n");
 		return;
 	}
+
+	if (CL_DemoUnpacking())
+		return;
 
 // disconnect from server
 	CL_Disconnect ();
@@ -952,6 +991,9 @@ void CL_TimeDemo_f (void)
 		Con_Printf ("timedemo <demoname> : gets demo speeds\n");
 		return;
 	}
+
+	if (CL_DemoUnpacking())
+		return;
 
 	CL_PlayDemo_f ();
 	
