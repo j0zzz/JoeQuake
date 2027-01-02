@@ -3059,6 +3059,7 @@ void R_SetupQ3Frame (entity_t *ent)
 	md3tag_t	*tag;
 	tagentity_t	*tagent;
 	entity_t	*newent;
+	qboolean	alphatest;
 	extern qboolean Mod_IsTransparentSurface (md3surface_t *surf);
 
 	if (ent->modelindex == cl_modelindex[mi_q3legs])
@@ -3105,6 +3106,15 @@ void R_SetupQ3Frame (entity_t *ent)
 			texture = shader[shadernum].gl_texnum;
 			fb_texture = shader[shadernum].fb_texnum;
 
+			// zero transparency means opaque, but every pixel would fail the alpha test with that
+			alphatest = shader[shadernum].alphatest && ent->transparency > 0;
+			if (alphatest)
+			{
+				// scale the threshold, otherwise translucent entities would disappear completely
+				glEnable(GL_ALPHA_TEST);
+				glAlphaFunc(GL_GREATER, 0.666 * min(ent->transparency, 1));
+			}
+
 			if (fb_texture && gl_mtexable)
 			{
 				GL_DisableMultitexture();
@@ -3139,6 +3149,12 @@ void R_SetupQ3Frame (entity_t *ent)
 				{
 					ADD_EXTRA_TEXTURE(fb_texture, GL_REPLACE);
 				}
+			}
+
+			if (alphatest)
+			{
+				glAlphaFunc(GL_GREATER, 0.666);
+				glDisable(GL_ALPHA_TEST);
 			}
 
 			if (r_outline.value || draw_wallhacked_outlines)

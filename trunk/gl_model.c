@@ -3259,8 +3259,6 @@ void Mod_LoadQ3Model (model_t *mod, void *buffer)
 	if (!strcmp(mod->name, cl_modelnames[mi_q3legs]))
 		Mod_LoadQ3Animation ();
 
-	texture_flag = TEX_MIPMAP;
-
 	surf = (md3surface_t *)((byte *)header + header->ofssurfs);
 	for (i = 0 ; i < header->numsurfs; i++)
 	{
@@ -3269,6 +3267,11 @@ void Mod_LoadQ3Model (model_t *mod, void *buffer)
 		{
 			mod->flags |= EF_Q3TRANS;
 		}
+
+		// transparent surfaces are blended, the others may have cutout parts (e.g. muzzleflashes)
+		texture_flag = TEX_MIPMAP;
+		if (!Mod_IsTransparentSurface(surf))
+			texture_flag |= TEX_ALPHAMASK;
 
 		shader = (md3shader_t *)((byte *)surf + surf->ofsshaders);
 		surf->ofsshaders = base;
@@ -3326,6 +3329,7 @@ void Mod_LoadQ3Model (model_t *mod, void *buffer)
 
 			memshader[j].gl_texnum = gl_texnum;
 			memshader[j].fb_texnum = fb_texnum;
+			memshader[j].alphatest = (texture_flag & TEX_ALPHAMASK) && gl_texnum && GL_TextureHasAlpha (gl_texnum);
 		}
 		base += size * sizeof(md3shader_mem_t);
 
