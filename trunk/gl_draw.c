@@ -2232,6 +2232,24 @@ int GL_LoadPicTexture (char *name, mpic_t *pic, byte *data)
 
 /*
 ================
+GL_TextureHasAlpha
+================
+*/
+qboolean GL_TextureHasAlpha (int texnum)
+{
+	int	i;
+
+	for (i = 0 ; i < numgltextures ; i++)
+	{
+		if (gltextures[i].texnum == texnum)
+			return (gltextures[i].texmode & TEX_ALPHA) != 0;
+	}
+
+	return false;
+}
+
+/*
+================
 GL_FindTexture
 ================
 */
@@ -2330,6 +2348,26 @@ int GL_LoadTexturePixels (byte *data, char *identifier, int width, int height, i
 	{
 		gamma = false;
 	}
+	else if (mode & TEX_ALPHAMASK)
+	{
+		int	transparent = 0, opaque = 0;
+
+		for (j = 0 ; j < image_size ; j++)
+		{
+			if (data[4*j+3] == 0)
+				transparent++;
+			else if (data[4*j+3] == 255)
+				opaque++;
+			else
+				break;	// the alpha channel is used for something else
+		}
+
+		// an image without any opaque pixels has just an unused alpha channel
+		if (j == image_size && transparent && opaque)
+			mode |= TEX_ALPHA;
+		else
+			mode &= ~TEX_ALPHA;
+	}
 	else if (mode & TEX_ALPHA)
 	{
 		mode &= ~TEX_ALPHA;
@@ -2353,7 +2391,7 @@ int GL_LoadTexturePixels (byte *data, char *identifier, int width, int height, i
 		}
 	}
 
-	return GL_LoadTexture (identifier, width, height, data, mode, 4);
+	return GL_LoadTexture (identifier, width, height, data, mode & ~TEX_ALPHAMASK, 4);
 }
 
 int GL_LoadTextureImage (char *filename, char *identifier, int matchwidth, int matchheight, int mode)

@@ -440,6 +440,7 @@ typedef struct
 	char		name[MAXMD3PATH];
 	int			index;
 	int			gl_texnum, fb_texnum;
+	qboolean	alphatest;		// the texture has fully transparent parts
 } md3shader_mem_t;
 
 typedef struct
